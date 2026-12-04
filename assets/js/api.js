@@ -1,0 +1,232 @@
+// Backend adapter.
+//  • LIVE mode  — config.js has Supabase keys: real database, storage and login.
+//  • PREVIEW mode — no keys yet: everything is kept in this browser only, so the
+//    whole flow can be tried before the database exists. Nothing is sent anywhere.
+import { CONFIG, IS_LIVE } from './config.js';
+import { SEED } from './seed.js';
+import { priceCart, orderItems } from './pricing.js';
+
+export const MODE = IS_LIVE ? 'live' : 'preview';
+
+const ERRORS = {
+  STORE_CLOSED: 'Orders are closed right now. Follow @bookwormera_ for the next drop.',
+  BAD_NAME: 'Please enter your name.',
+  BAD_CONTACT: 'Please enter a valid WhatsApp number.',
+  BAD_FULFILLMENT: 'Choose pick-up or delivery.',
+  BAD_ADDRESS: 'Please enter your delivery address.',
+  BAD_PAYMENT: 'Choose how you’d like to pay.',
+  EMPTY_CART: 'Your cart is empty.',
+  INCOMPLETE_BUNDLE: 'One of your bundles is missing a design. Please check your cart.',
+  CUSTOM_NOTE: 'Please describe every custom design.',
+  UNAVAILABLE: 'Something in your cart just sold out. Please check your cart.',
+  BAD_QTY: 'Please check the quantities in your cart.',
+  RATE_LIMIT: 'Too many orders from this number in the last hour. Message us on WhatsApp instead.',
+  NOT_FOUND: 'We couldn’t find that order. Check the link and try again.',
+};
+export function friendlyError(e) {
+  const msg = String(e?.message || e || '');
+  if (/invalid input syntax for type uuid/i.test(msg)) return ERRORS.NOT_FOUND;
+  const key = Object.keys(ERRORS).find(k => msg.includes(k));
+  if (key) return ERRORS[key];
+  if (/Failed to fetch|NetworkError|network/i.test(msg)) return 'No connection. Check your internet and try again.';
+  return 'Something went wrong. Please try again, or message us on WhatsApp.';
+}
+
+/* ---------------- shared helpers ---------------- */
+const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const clone = o => JSON.parse(JSON.stringify(o));
+
+// Shrinks photos before upload (phone photos are often 5–10 MB).
+export async function compressImage(file, { max = 1600, type = 'image/jpeg', quality = 0.85 } = {}) {
+  if (!file.type.startsWith('image/')) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * s); canvas.height = Math.round(bmp.height * s);
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(r => canvas.toBlob(r, type, quality));
+    return blob || file;
+  } catch { return file; } // e.g. HEIC on browsers that can't decode it: upload as-is
+}
+const blobToDataUrl = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+const extOf = b => ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf', 'image/heic': 'heic' }[b.type] || 'bin');
+
+/* ---------------- my orders (this device) ---------------- */
+export function rememberOrder(o) {
+  const list = read('bw_my_orders', []).filter(x => x.code !== o.code);
+  list.unshift({ code: o.code, token: o.token, total: o.total, at: new Date().toISOString() });
+  write('bw_my_orders', list.slice(0, 20));
+}
+export const myOrders = () => read('bw_my_orders', []);
+
+/* ================= LIVE (Supabase) ================= */
+let sbPromise;
+function sb() {
+  sbPromise ||= import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm')
+    .then(({ createClient }) => createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY));
+  return sbPromise;
+}
+const must = ({ data, error }) => { if (error) throw error; return data; };
+
+const live = {
+  async getCatalog() {
+    const c = await sb();
+    const [settings, categories, designs, bundles] = await Promise.all([
+      c.from('settings').select('*').eq('id', 1).single().then(must),
+      c.from('categories').select('*').order('sort').then(must),
+      c.from('designs').select('*').order('sort').then(must),
+      c.from('bundles').select('*').order('sort').then(must),
+    ]);
+    return { settings, categories, designs, bundles };
+  },
+  async placeOrder(payload) {
+    const c = await sb();
+    return must(await c.rpc('place_order', { p: payload }));
+  },
+  async getOrder(code, token) {
+    const c = await sb();
+    const o = must(await c.rpc('get_order', { p_code: code, p_token: token }));
+    if (!o) throw new Error('NOT_FOUND');
+    return o;
+  },
+  async uploadProof(code, token, file) {
+    const c = await sb();
+    const blob = await compressImage(file);
+    const path = `${code}/${token}/proof-${Date.now()}.${extOf(blob)}`;
+    must(await c.storage.from('proofs').upload(path, blob, { contentType: blob.type || 'application/octet-stream', upsert: false }));
+    must(await c.rpc('submit_payment_proof', { p_code: code, p_token: token, p_path: path }));
+    return path;
+  },
+  admin: {
+    async session() {
+      const c = await sb();
+      const { data } = await c.auth.getSession();
+      if (!data.session) return null;
+      const ok = must(await c.rpc('is_admin'));
+      return ok ? data.session.user : { notAdmin: true, email: data.session.user.email };
+    },
+    async signIn(email, password) {
+      const c = await sb();
+      must(await c.auth.signInWithPassword({ email, password }));
+      return this.session();
+    },
+    async signOut() { const c = await sb(); await c.auth.signOut(); },
+    async listOrders() {
+      const c = await sb();
+      return must(await c.from('orders').select('*').order('created_at', { ascending: false }).limit(1000));
+    },
+    async updateOrder(id, patch) {
+      const c = await sb();
+      return must(await c.from('orders').update(patch).eq('id', id).select().single());
+    },
+    async proofUrl(path) {
+      const c = await sb();
+      return must(await c.storage.from('proofs').createSignedUrl(path, 3600)).signedUrl;
+    },
+    async saveDesign(d) { const c = await sb(); return must(await c.from('designs').upsert(d).select().single()); },
+    async deleteDesign(id) { const c = await sb(); must(await c.from('designs').delete().eq('id', id)); },
+    async saveCategory(cat) { const c = await sb(); return must(await c.from('categories').upsert(cat).select().single()); },
+    async saveBundle(b) { const c = await sb(); return must(await c.from('bundles').upsert(b).select().single()); },
+    async deleteBundle(id) { const c = await sb(); must(await c.from('bundles').delete().eq('id', id)); },
+    async saveSettings(s) { const c = await sb(); return must(await c.from('settings').update(s).eq('id', 1).select().single()); },
+    async uploadImage(file, folder) {
+      const c = await sb();
+      const blob = await compressImage(file, { max: 1600, type: file.type === 'image/png' ? 'image/png' : 'image/jpeg', quality: 0.9 });
+      const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${extOf(blob)}`;
+      must(await c.storage.from('products').upload(path, blob, { contentType: blob.type, upsert: false }));
+      return c.storage.from('products').getPublicUrl(path).data.publicUrl;
+    },
+    async onOrderChange(cb) {
+      const c = await sb();
+      return c.channel('orders-feed')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, payload => cb(payload))
+        .subscribe();
+    },
+  },
+};
+
+/* ================= PREVIEW (this browser only) ================= */
+const demoCatalog = () => read('bw_demo_catalog', null) || clone(SEED);
+const saveDemoCatalog = cat => write('bw_demo_catalog', cat);
+
+const preview = {
+  async getCatalog() { return demoCatalog(); },
+  async placeOrder(p) {
+    const cat = demoCatalog();
+    if (!cat.settings.store_open) throw new Error('STORE_CLOSED');
+    const c = p.customer || {};
+    if (!c.name || c.name.trim().length < 2) throw new Error('BAD_NAME');
+    const digits = (c.contact || '').replace(/\D/g, '');
+    if (digits.length < 9 || digits.length > 15) throw new Error('BAD_CONTACT');
+    if (!['pickup', 'delivery'].includes(p.fulfillment)) throw new Error('BAD_FULFILLMENT');
+    if (p.fulfillment === 'delivery' && (p.address || '').trim().length < 5) throw new Error('BAD_ADDRESS');
+    if (!['transfer', 'cod'].includes(p.payment_method)) throw new Error('BAD_PAYMENT');
+    if (!p.lines?.length) throw new Error('EMPTY_CART');
+    const priced = priceCart(p.lines, cat);
+    if (!priced.ok) throw new Error(priced.rows.some(r => /custom/i.test(r.problem || '')) ? 'CUSTOM_NOTE' : 'INCOMPLETE_BUNDLE');
+    const seq = read('bw_demo_seq', 0) + 1; write('bw_demo_seq', seq);
+    const order = {
+      id: seq, code: 'BW-' + String(seq).padStart(4, '0'), token: crypto.randomUUID?.() || String(Math.random()).slice(2),
+      created_at: new Date().toISOString(), customer_name: c.name.trim(), contact: c.contact.trim(), instagram: (c.instagram || '').trim(),
+      fulfillment: p.fulfillment, address: (p.address || '').trim(), notes: (p.notes || '').trim(), payment_method: p.payment_method,
+      payment_status: 'unpaid', status: 'pending', proof_path: null, admin_note: '',
+      items: orderItems(priced), regular_total: priced.regular, discount: priced.savings, total: priced.total,
+    };
+    const orders = read('bw_demo_orders', []); orders.unshift(order);
+    if (!write('bw_demo_orders', orders)) throw new Error('Storage full');
+    return { code: order.code, token: order.token, total: order.total };
+  },
+  async getOrder(code, token) {
+    const o = read('bw_demo_orders', []).find(x => x.code === code && x.token === token);
+    if (!o) throw new Error('NOT_FOUND');
+    const { admin_note, ...pub } = o; return { ...pub, has_proof: !!o.proof_path };
+  },
+  async uploadProof(code, token, file) {
+    const orders = read('bw_demo_orders', []);
+    const o = orders.find(x => x.code === code && x.token === token);
+    if (!o) throw new Error('NOT_FOUND');
+    const blob = await compressImage(file, { max: 900, quality: 0.7 });
+    o.proof_path = blob.type.startsWith('image/') ? await blobToDataUrl(blob) : 'preview-file.' + extOf(blob);
+    o.payment_status = 'proof_submitted';
+    if (!write('bw_demo_orders', orders)) throw new Error('Storage full');
+    return o.proof_path;
+  },
+  admin: {
+    async session() { return read('bw_demo_admin', null); },
+    async signIn(email) { const u = { email: email || 'preview@bookworm', preview: true }; write('bw_demo_admin', u); return u; },
+    async signOut() { localStorage.removeItem('bw_demo_admin'); },
+    async listOrders() { return read('bw_demo_orders', []); },
+    async updateOrder(id, patch) {
+      const orders = read('bw_demo_orders', []);
+      const o = orders.find(x => x.id === id); Object.assign(o, patch); write('bw_demo_orders', orders); return o;
+    },
+    async proofUrl(path) { return path; },
+    async saveDesign(d) { const cat = demoCatalog(); const i = cat.designs.findIndex(x => x.id === d.id); i >= 0 ? cat.designs[i] = { ...cat.designs[i], ...d } : cat.designs.push(d); cat.designs.sort((a, b) => a.sort - b.sort); saveDemoCatalog(cat); return d; },
+    async deleteDesign(id) { const cat = demoCatalog(); cat.designs = cat.designs.filter(x => x.id !== id); saveDemoCatalog(cat); },
+    async saveCategory(c) { const cat = demoCatalog(); Object.assign(cat.categories.find(x => x.id === c.id), c); saveDemoCatalog(cat); return c; },
+    async saveBundle(b) { const cat = demoCatalog(); const i = cat.bundles.findIndex(x => x.id === b.id); i >= 0 ? cat.bundles[i] = { ...cat.bundles[i], ...b } : cat.bundles.push(b); saveDemoCatalog(cat); return b; },
+    async deleteBundle(id) { const cat = demoCatalog(); cat.bundles = cat.bundles.filter(x => x.id !== id); saveDemoCatalog(cat); },
+    async saveSettings(s) { const cat = demoCatalog(); Object.assign(cat.settings, s); saveDemoCatalog(cat); return cat.settings; },
+    async uploadImage(file) { return blobToDataUrl(await compressImage(file, { max: 700, type: file.type === 'image/png' ? 'image/png' : 'image/jpeg', quality: 0.8 })); },
+    async onOrderChange(cb) { window.addEventListener('storage', e => { if (e.key === 'bw_demo_orders') cb({}); }); },
+  },
+};
+
+export const api = IS_LIVE ? live : preview;
+
+/* catalog cache for snappy page loads (refreshed every minute) */
+export async function loadCatalog({ fresh = false } = {}) {
+  const k = 'bw_cat_cache_' + MODE;
+  if (!fresh && IS_LIVE) {
+    try {
+      const c = JSON.parse(sessionStorage.getItem(k));
+      if (c && Date.now() - c.t < 60_000) return c.v;
+    } catch { /* ignore */ }
+  }
+  const v = await api.getCatalog();
+  try { sessionStorage.setItem(k, JSON.stringify({ t: Date.now(), v })); } catch { /* ignore */ }
+  return v;
+}
+export function dropCatalogCache() { try { sessionStorage.removeItem('bw_cat_cache_' + MODE); } catch { /* ignore */ } }

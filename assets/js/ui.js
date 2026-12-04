@@ -1,0 +1,272 @@
+// Shared UI: header/footer, formatting, cards, toast, zoom lightbox, design picker.
+import { MODE } from './api.js';
+import { cartCount } from './cart.js';
+
+export const $ = (s, r = document) => r.querySelector(s);
+export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const rp = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+export const lines2br = s => esc(s).replace(/\n/g, '<br>');
+export const params = () => new URLSearchParams(location.search);
+export const WORM = 'assets/img/brand/worm-full.png';
+export const WORM_HEAD = 'assets/img/brand/worm-head.png';
+
+export const icon = {
+  bag: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
+  zoom: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M10.5 7.5v6M7.5 10.5h6"/></svg>',
+  close: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  left: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>',
+  right: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>',
+  wa: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg>',
+  ig: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>',
+};
+
+export const waNumber = n => { const d = String(n || '').replace(/\D/g, ''); return d.startsWith('0') ? '62' + d.slice(1) : d; };
+export const waLink = (n, text) => `https://wa.me/${waNumber(n)}${text ? '?text=' + encodeURIComponent(text) : ''}`;
+
+/* ---------------- page chrome ---------------- */
+let chromeBound = false;
+export function renderChrome(active, settings) {
+  const s = settings || {};
+  const head = document.getElementById('site-header');
+  if (head) {
+    head.innerHTML = `
+      ${MODE === 'preview' ? '<div class="demo-banner"><b>Preview mode</b> — orders stay on this device until the database is connected (see SETUP.md).</div>' : ''}
+      <div class="announce" id="announce">${esc(s.announcement || '')}</div>
+      <header class="site-header">
+        <div class="wrap">
+          <a class="logo" href="./" aria-label="Bookworm home"><img src="${WORM_HEAD}" alt=""><span>bookworm</span></a>
+          <nav class="nav" aria-label="Main">
+            <a href="shop.html" ${active === 'shop' ? 'aria-current="page"' : ''}>Shop</a>
+            <a href="shop.html?c=bundles" ${active === 'bundles' ? 'aria-current="page"' : ''}>Bundles</a>
+            <a class="hide-sm" href="./#about">About</a>
+            <a class="hide-sm" href="order.html" ${active === 'track' ? 'aria-current="page"' : ''}>Track order</a>
+          </nav>
+          <a class="cartbtn" href="cart.html" aria-label="Cart">${icon.bag}<span class="count" id="cart-count" data-n="0">0</span></a>
+        </div>
+      </header>`;
+  }
+  const foot = document.getElementById('site-footer');
+  if (foot) {
+    foot.innerHTML = `
+      <footer class="site-footer" id="contact">
+        <div class="wrap foot">
+          <div>
+            <div class="brand"><img src="${WORM_HEAD}" alt=""><b>bookworm</b></div>
+            <p>Your bookworm era starts here.<br>Malang, Indonesia.</p>
+          </div>
+          <div>
+            <h4>Shop</h4>
+            <ul>
+              <li><a href="shop.html?c=clip">Clip-on bookmarks</a></li>
+              <li><a href="shop.html?c=mag">Magnetic bookmarks</a></li>
+              <li><a href="shop.html?c=bundles">Bundles</a></li>
+              <li><a href="order.html">Track my order</a></li>
+            </ul>
+          </div>
+          <div>
+            <h4>Say hi</h4>
+            <ul id="foot-contact">
+              <li><a href="https://instagram.com/${esc(s.instagram || 'bookwormera_')}" target="_blank" rel="noopener">@${esc(s.instagram || 'bookwormera_')} on Instagram</a></li>
+              ${s.whatsapp ? `<li><a href="${waLink(s.whatsapp, 'Hi Bookworm!')}" target="_blank" rel="noopener">WhatsApp us</a></li>` : ''}
+              <li>${esc(s.pickup_label || 'Self pick-up at FIB A UB')}</li>
+            </ul>
+          </div>
+        </div>
+        <div class="wrap"><small>© ${new Date().getFullYear()} Bookworm · <a href="admin.html">Staff</a></small></div>
+      </footer>`;
+  }
+  updateCartCount();
+  if (!chromeBound) { chromeBound = true; window.addEventListener('cart:change', () => updateCartCount(true)); }
+}
+
+export function updateCartCount(bump) {
+  const el = document.getElementById('cart-count');
+  if (!el) return;
+  const n = cartCount();
+  el.textContent = n; el.dataset.n = n;
+  if (bump) { const b = el.closest('.cartbtn'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+}
+
+/* ---------------- product helpers ---------------- */
+export const thumbOf = d => d.thumb || d.images?.[0] || WORM_HEAD;
+export const catName = (cat, id) => cat.categories.find(c => c.id === id)?.name || id;
+export const priceOf = (cat, d) => cat.categories.find(c => c.id === d.category)?.price || 0;
+export const numLabel = d => (d.number ? 'No. ' + String(d.number).padStart(2, '0') : '');
+
+export function productCard(d, cat, { add = true } = {}) {
+  const price = priceOf(cat, d);
+  const img = d.is_custom && !d.images?.length
+    ? `<div class="custom-tile"><img src="${WORM_HEAD}" alt=""><span>your idea</span></div>`
+    : `<img src="${esc(thumbOf(d))}" alt="${esc(d.title)} ${esc(catName(cat, d.category))} bookmark" loading="lazy">`;
+  return `
+    <article class="card cat-${esc(d.category)}">
+      <div class="tile">
+        ${d.number ? `<span class="no">${numLabel(d)}</span>` : ''}
+        ${img}
+        ${d.available ? '' : '<span class="badge soldout">Sold out</span>'}
+      </div>
+      ${d.images?.length ? `<button class="zoom" type="button" data-zoom="${esc(d.id)}" aria-label="Close-up of ${esc(d.title)}">${icon.zoom}</button>` : ''}
+      <span class="kind" style="margin-top:10px">${esc(catName(cat, d.category))}</span>
+      <h3><a href="product.html?id=${encodeURIComponent(d.id)}">${esc(d.title)}</a></h3>
+      ${d.author ? `<p class="by book">${esc(d.author)}</p>` : ''}
+      <div class="meta"><span class="price">${rp(price)}</span></div>
+      ${add && d.available ? (d.is_custom
+        ? `<a class="btn sm alt add" href="product.html?id=${encodeURIComponent(d.id)}">Describe it</a>`
+        : `<button class="btn sm add" type="button" data-add="${esc(d.id)}">Add to cart</button>`) : ''}
+    </article>`;
+}
+
+export function bundleCard(b, cat, regularOf) {
+  const reg = regularOf(b);
+  const slotHtml = b.slots.map(s => `<span class="slot-ico ${esc(s)}"><i></i>${esc(catName(cat, s))}</span>`).join('<span>+</span>');
+  return `
+    <a class="bundle patch ${b.id === 'cm' ? 'pink' : b.slots[0] === 'clip' ? 'green' : 'clay'}" href="bundle.html?id=${encodeURIComponent(b.id)}">
+      <span class="badge save" style="align-self:flex-start">Save ${rp(reg - b.price)}</span>
+      <h3 style="font-size:26px">${esc(b.name)}</h3>
+      <div class="slots">${slotHtml}</div>
+      ${b.blurb ? `<p style="margin:0" class="muted">${esc(b.blurb)}</p>` : ''}
+      <div class="prices"><span class="now">${rp(b.price)}</span><s>${rp(reg)}</s></div>
+      <span class="btn sm" style="align-self:flex-start;margin-top:6px">${b.available ? 'Choose designs' : 'Unavailable'}</span>
+    </a>`;
+}
+
+/* ---------------- toast ---------------- */
+let toastTimer;
+export function toast(html, { img, action } = {}) {
+  document.querySelector('.toast')?.remove();
+  const t = document.createElement('div');
+  t.className = 'toast'; t.setAttribute('role', 'status');
+  t.innerHTML = `${img ? `<img src="${esc(img)}" alt="">` : ''}<p>${html}</p>${action ? `<a class="btn sm" href="${action.href}">${esc(action.label)}</a>` : ''}`;
+  document.body.appendChild(t);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.remove(), 4200);
+}
+
+/* ---------------- sheet ---------------- */
+export function sheet(title, bodyHtml, onMount) {
+  const prev = document.activeElement;
+  const el = document.createElement('div');
+  el.className = 'sheet';
+  el.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <header><h3>${esc(title)}</h3><button class="iconbtn" type="button" data-close aria-label="Close">${icon.close}</button></header>
+      <div class="body">${bodyHtml}</div></div>`;
+  const close = () => { el.remove(); document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; prev?.focus?.(); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-close]')) close(); });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(el);
+  document.body.style.overflow = 'hidden';
+  el.querySelector('[data-close]').focus();
+  onMount?.(el.querySelector('.body'), close);
+  return close;
+}
+
+// Visual design picker. Resolves with a design id (or null if dismissed).
+export function pickDesign(cat, category, current) {
+  return new Promise(resolve => {
+    let done = false;
+    const opts = cat.designs.filter(d => d.category === category);
+    const html = `<div class="pick-grid">${opts.map(d => `
+      <button type="button" data-id="${esc(d.id)}" aria-pressed="${d.id === current}" ${d.available ? '' : 'disabled'}>
+        <span class="im">${d.is_custom && !d.images?.length ? `<img src="${WORM_HEAD}" alt="" style="max-height:70px">` : `<img src="${esc(thumbOf(d))}" alt="" loading="lazy">`}</span>
+        <span>${esc(d.title)}${d.available ? '' : ' (sold out)'}</span>
+      </button>`).join('')}</div>`;
+    const close = sheet(`Choose a ${catName(cat, category).toLowerCase()} design`, html, body => {
+      body.addEventListener('click', e => {
+        const b = e.target.closest('button[data-id]');
+        if (!b) return;
+        done = true; close(); resolve(b.dataset.id);
+      });
+    });
+    const obs = new MutationObserver(() => { if (!document.contains(document.querySelector('.pick-grid'))) { obs.disconnect(); if (!done) resolve(null); } });
+    obs.observe(document.body, { childList: true });
+  });
+}
+
+/* ---------------- zoom lightbox ---------------- */
+export function lightbox(images, start = 0, title = '') {
+  if (!images.length) return;
+  let i = start, scale = 1, tx = 0, ty = 0, drag = null, moved = false;
+  const el = document.createElement('div');
+  el.className = 'lightbox';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Close-up');
+  el.innerHTML = `
+    <div class="lb-top"><span>${esc(title)} <span class="muted" style="color:#e9c9cf" id="lb-hint">· tap to zoom</span></span>
+      <button class="iconbtn" type="button" data-close aria-label="Close close-up">${icon.close}</button></div>
+    <div class="lb-stage">
+      ${images.length > 1 ? `<button class="iconbtn lb-arrow prev" type="button" aria-label="Previous">${icon.left}</button><button class="iconbtn lb-arrow next" type="button" aria-label="Next">${icon.right}</button>` : ''}
+      <img alt="">
+    </div>
+    <div class="lb-nav">${images.length > 1 ? images.map((src, k) => `<button type="button" data-k="${k}" aria-label="Image ${k + 1}"><img src="${esc(src)}" alt=""></button>`).join('') : ''}</div>`;
+  const img = el.querySelector('.lb-stage img');
+  const stage = el.querySelector('.lb-stage');
+  const apply = () => { img.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`; stage.classList.toggle('zoomed', scale > 1); };
+  const reset = () => { scale = 1; tx = 0; ty = 0; img.style.transformOrigin = '50% 50%'; img.style.transform = ''; stage.classList.remove('zoomed'); };
+  const show = k => {
+    i = (k + images.length) % images.length; reset(); img.src = images[i];
+    el.querySelectorAll('.lb-nav button').forEach((b, n) => b.setAttribute('aria-current', n === i));
+  };
+  const zoomAt = (cx, cy) => {
+    const r = img.getBoundingClientRect();
+    if (scale > 1) { reset(); return; }
+    img.style.transformOrigin = '0 0';
+    const ox = cx - r.left, oy = cy - r.top;
+    // keep the tapped point under the finger: origin 0 0, so shift by -offset*(scale-1)
+    scale = 2.6; tx = -ox * (scale - 1); ty = -oy * (scale - 1);
+    apply();
+  };
+  stage.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; drag = { x: e.clientX, y: e.clientY, tx, ty }; moved = false; stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+    if (scale > 1) { tx = drag.tx + dx; ty = drag.ty + dy; apply(); }
+  });
+  stage.addEventListener('pointerup', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    const wasDrag = moved; drag = null;
+    if (!wasDrag && !e.target.closest('button')) { zoomAt(e.clientX, e.clientY); return; }
+    if (scale === 1 && Math.abs(dx) > 50 && images.length > 1) show(i + (dx < 0 ? 1 : -1));
+  });
+  const close = () => { el.remove(); document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+  const onKey = e => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') show(i + 1); if (e.key === 'ArrowLeft') show(i - 1); };
+  el.addEventListener('click', e => {
+    if (e.target.closest('[data-close]')) close();
+    else if (e.target.closest('.prev')) show(i - 1);
+    else if (e.target.closest('.next')) show(i + 1);
+    else if (e.target.closest('[data-k]')) show(+e.target.closest('[data-k]').dataset.k);
+  });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(el);
+  document.body.style.overflow = 'hidden';
+  show(start);
+  el.querySelector('[data-close]').focus();
+}
+
+/* small stepper widget */
+export function stepperHtml(value, { min = 1, max = 200, sm = false, label = 'Quantity' } = {}) {
+  return `<div class="stepper ${sm ? 'sm' : ''}" data-min="${min}" data-max="${max}">
+    <button type="button" data-step="-1" aria-label="Decrease" ${value <= min ? 'disabled' : ''}>−</button>
+    <input type="number" inputmode="numeric" value="${value}" min="${min}" max="${max}" aria-label="${esc(label)}">
+    <button type="button" data-step="1" aria-label="Increase" ${value >= max ? 'disabled' : ''}>+</button></div>`;
+}
+export function bindStepper(root, onChange) {
+  const input = root.querySelector('input');
+  const min = +root.dataset.min, max = +root.dataset.max;
+  const set = v => {
+    v = Math.max(min, Math.min(max, Math.round(+v) || min));
+    input.value = v;
+    root.querySelector('[data-step="-1"]').disabled = v <= min;
+    root.querySelector('[data-step="1"]').disabled = v >= max;
+    onChange?.(v);
+  };
+  root.addEventListener('click', e => { const b = e.target.closest('[data-step]'); if (b) set(+input.value + +b.dataset.step); });
+  input.addEventListener('change', () => set(input.value));
+  return { get: () => +input.value, set };
+}
+
+export function fatal(el, msg) {
+  el.innerHTML = `<div class="empty wrap"><img src="${WORM}" alt=""><h2>Hmm.</h2><p>${esc(msg)}</p><a class="btn" href="shop.html">Back to the shop</a></div>`;
+}

@@ -1,0 +1,113 @@
+import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js';
+import { orderText } from '../pricing.js';
+import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, WORM, WORM_HEAD } from '../ui.js';
+import { SEED } from '../seed.js';
+
+renderChrome('track', SEED.settings);
+const page = $('#page');
+const cat = await loadCatalog().catch(() => SEED);
+const s = cat.settings;
+renderChrome('track', s);
+
+const q = params();
+const code = q.get('c'), token = q.get('t');
+
+if (!code || !token) listMine();
+else load();
+
+function listMine() {
+  const list = myOrders();
+  page.innerHTML = `
+    <div class="page-head"><h1 style="font-size:clamp(40px,9vw,64px)">Track your <span class="script">order</span></h1>
+      <p class="lede">${list.length ? 'Orders placed on this device.' : 'No orders on this device yet.<br>Use the link from your order page or WhatsApp.'}</p></div>
+    <div style="padding-bottom:64px">
+      ${list.map(o => `<a class="line" style="text-decoration:none;grid-template-columns:54px 1fr" href="order.html?c=${encodeURIComponent(o.code)}&t=${encodeURIComponent(o.token)}">
+        <span class="thumb tile cat-mag" style="width:54px;height:54px"><img src="${WORM_HEAD}" alt=""></span>
+        <span><h3>${esc(o.code)}</h3><span class="sub">${new Date(o.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} · ${rp(o.total)}</span></span></a>`).join('')}
+      ${list.length ? '' : '<a class="btn" href="shop.html">Start shopping</a>'}
+    </div>`;
+}
+
+async function load() {
+  let o;
+  try { o = await api.getOrder(code, token); } catch (e) {
+    page.innerHTML = `<div class="empty"><img src="${WORM}" alt=""><h2>Hmm.</h2><p>${esc(friendlyError(e))}</p><a class="btn" href="order.html">My orders</a></div>`;
+    return;
+  }
+  const isNew = q.get('new');
+  const steps = ['pending', 'confirmed', 'processing', 'completed'];
+  const stepNames = ['Received', 'Confirmed', 'Making', 'Done'];
+  const at = steps.indexOf(o.status);
+  const needsProof = o.payment_method === 'transfer' && ['unpaid', 'rejected'].includes(o.payment_status);
+  const payLabel = { unpaid: o.payment_method === 'cod' ? 'Pay on pick-up' : 'Waiting for payment', proof_submitted: 'Proof received — checking', paid: 'Paid', rejected: 'Proof not accepted — please re-upload', refunded: 'Refunded' }[o.payment_status] || o.payment_status;
+  const link = location.href.replace(/&(new|upfail)=1/g, '');
+  const msg = `Hi Bookworm! I just placed an order.\n\n${orderText(o, rp)}\n\nOrder page: ${link}`;
+
+  page.innerHTML = `
+    <div class="order-hero">
+      <img src="${WORM}" alt="">
+      <h1 style="font-size:clamp(36px,8vw,56px);margin-top:8px">${isNew ? 'You climbed the <span class="script">ladder</span>!' : 'Your <span class="script">order</span>'}</h1>
+      <p class="lede" style="margin:10px auto 0">${isNew ? 'Your order is in. Screenshot this or save the link.' : 'Here’s where things stand.'}</p>
+      <div class="order-code">${esc(o.code)}</div>
+      ${MODE === 'preview' ? '<p class="small muted" style="margin-top:10px">Preview mode: this order is saved on this device only.<br>Send it to us on WhatsApp so we actually see it.</p>' : ''}
+    </div>
+
+    ${o.status === 'cancelled' ? '<p class="form-error" style="text-align:center">This order was cancelled. Message us if that’s a surprise.</p>' : `
+    <div class="track" aria-label="Order progress">${stepNames.map((n, i) => `<div class="${i < at ? 'done' : i === at ? 'now' : ''}"><b>${i + 1}</b>${n}</div>`).join('')}</div>`}
+
+    ${q.get('upfail') ? '<p class="form-error">Your order is saved, but the payment proof didn’t upload. Please try again below.</p>' : ''}
+
+    <section class="box">
+      <h2>Payment <span class="status-pill pay-${esc(o.payment_status)}" style="margin-left:auto;font-size:13px">${esc(payLabel)}</span></h2>
+      ${needsProof ? `
+        <div class="payinfo" style="margin-top:0">
+          <div><span class="muted small">Amount to pay</span><div style="font-size:26px;font-weight:800">${rp(o.total)}</div></div>
+          ${s.qris_url ? `<img class="qris" src="${esc(s.qris_url)}" alt="QRIS code for Bookworm">` : ''}
+          ${s.bank_info ? `<pre>${esc(s.bank_info)}</pre>` : ''}
+          ${!s.qris_url && !s.bank_info ? '<p style="margin:0">We’ll send payment details on WhatsApp.</p>' : ''}
+          <div>
+            <b>Upload proof of payment</b>
+            <div class="upload" style="margin-top:8px">
+              <label class="btn sm" for="proof">Choose photo</label>
+              <input id="proof" type="file" accept="image/*,application/pdf" class="sr">
+              <span id="proof-msg" class="small muted">Screenshot of the transfer is perfect.</span>
+            </div>
+          </div>
+        </div>` : `<p style="margin:0">${o.payment_method === 'cod' ? 'Cash on pick-up / delivery.' : 'QRIS / bank transfer.'} Total ${rp(o.total)}.</p>`}
+    </section>
+
+    <section class="box">
+      <h2>Items</h2>
+      <div class="mini-items">${o.items.map(it => it.kind === 'single'
+        ? `<div class="it"><span>${it.qty} × ${esc(it.name)}<small>${esc(it.category_name)}${it.note ? ' · “' + esc(it.note) + '”' : ''}</small></span><b>${rp(it.total)}</b></div>`
+        : `<div class="it"><span>${it.qty} × ${esc(it.name)} bundle<small>${it.sets.map((set, i) => `${i + 1}) ${set.map(p => esc(p.design) + (p.note ? ' (“' + esc(p.note) + '”)' : '')).join(' + ')}`).join('<br>')}</small></span><b>${rp(it.total)}</b></div>`).join('')}</div>
+      ${o.discount ? `<div class="tot save"><span>Bundle savings</span><span>−${rp(o.discount)}</span></div>` : ''}
+      <div class="tot big"><span>Total</span><span>${rp(o.total)}</span></div>
+    </section>
+
+    <section class="box">
+      <h2>Collect</h2>
+      <p style="margin:0">${o.fulfillment === 'delivery' ? 'Delivery to:<br>' + lines2br(o.address) : esc(s.pickup_label) + (s.pickup_detail ? ' · ' + esc(s.pickup_detail) : '')}</p>
+      <p class="small muted" style="margin:8px 0 0">For ${esc(o.customer_name)} · ${esc(o.contact)}</p>
+    </section>
+
+    <div style="display:flex;gap:12px;flex-wrap:wrap;padding-bottom:64px">
+      ${s.whatsapp ? `<a class="btn green" href="${waLink(s.whatsapp, msg)}" target="_blank" rel="noopener">${icon.wa} Send to Bookworm on WhatsApp</a>` : ''}
+      <button class="btn alt" type="button" id="copy">Copy order link</button>
+      <a class="btn alt" href="shop.html">Back to shop</a>
+    </div>`;
+
+  $('#copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(link); $('#copy').textContent = 'Link copied ✓'; }
+    catch { prompt('Copy this link:', link); }
+  });
+  $('#proof')?.addEventListener('change', async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const msgEl = $('#proof-msg');
+    if (f.size > 15 * 1024 * 1024) { msgEl.textContent = 'That file is too big (max 15 MB).'; return; }
+    msgEl.textContent = 'Uploading…';
+    try { await api.uploadProof(code, token, f); history.replaceState(null, '', link); q.delete('upfail'); load(); }
+    catch (err) { console.error(err); msgEl.textContent = friendlyError(err); }
+  });
+}
