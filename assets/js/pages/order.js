@@ -60,7 +60,9 @@ async function load() {
     ${o.status === 'cancelled' ? '<p class="form-error" style="text-align:center">This order was cancelled. Message us if that’s a surprise.</p>' : `
     <div class="track" aria-label="Order progress">${stepNames.map((n, i) => `<div class="${i < at ? 'done' : i === at ? 'now' : ''}"><b>${i + 1}</b>${n}</div>`).join('')}</div>`}
 
-    ${q.get('upfail') ? '<p class="form-error">Your order is saved, but the payment proof didn’t upload. Please try again below.</p>' : ''}
+    <div id="game-slot"></div>
+
+    ${q.get('upfail') ?'<p class="form-error">Your order is saved, but the payment proof didn’t upload. Please try again below.</p>' : ''}
     ${q.get('designfail') ? '<p class="form-error">Your order is saved, but your design file didn’t upload. Please add it again below.</p>' : ''}
 
     <section class="box">
@@ -114,6 +116,17 @@ async function load() {
       <button class="btn alt" type="button" id="copy">Copy order link</button>
       <a class="btn alt" href="shop.html">Back to shop</a>
     </div>`;
+
+  // Bookworm board: dice rolls are given as soon as the order is placed.
+  if (o.status !== 'cancelled') api.getGame(code, token).then(g => {
+    const slot = $('#game-slot'); if (!slot) return;
+    const n = g.rolls_left, ready = g.prizes.filter(z => z.status === 'ready').length;
+    slot.innerHTML = `<a class="game-cta patch green" href="game.html?c=${encodeURIComponent(code)}&t=${encodeURIComponent(token)}">
+      <img src="assets/img/game/green-worm.png" alt="">
+      <span>${n ? `<b>You have ${n} dice roll${n === 1 ? '' : 's'}!</b><small>Play the Bookworm board. Reach square 30 for a free bookmark.</small>`
+        : `<b>Your Bookworm board</b><small>${ready ? 'Your free bookmark code is ready.' : `You’re on square ${g.position}. Every bookmark you order adds a roll.`}</small>`}</span>
+      <span class="btn sm green">${n ? 'Play' : 'See board'}</span></a>`;
+  }).catch(() => { /* game not set up: just leave it out */ });
 
   $('#copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(link); $('#copy').textContent = 'Link copied ✓'; }

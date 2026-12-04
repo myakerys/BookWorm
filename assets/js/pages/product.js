@@ -2,7 +2,7 @@ import { loadCatalog } from '../api.js';
 import { addSingle } from '../cart.js';
 import { indexCatalog, bundleRegular } from '../pricing.js';
 import { $, $$, esc, rp, renderChrome, productCard, lightbox, toast, thumbOf, params, fatal, lines2br, numLabel,
-  stepperHtml, bindStepper, WORM_HEAD, icon } from '../ui.js';
+  stepperHtml, bindStepper, WORM_HEAD, icon, SIZE } from '../ui.js';
 import { SEED } from '../seed.js';
 import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js';
 
@@ -50,6 +50,7 @@ page.innerHTML = `
         <h1>${esc(d.title)}</h1>
         ${d.author ? `<p class="by book">${esc(d.author)}</p>` : ''}
         <p class="price">${rp(c.price)}</p>
+        <p class="size-spec"><span>Size</span> ${SIZE}</p>
         ${d.description ? `<p class="desc">${lines2br(d.description)}</p>` : ''}
 
         <div class="field-label">Design <span>${siblings.filter(x => x.available && !x.is_custom).length} designs${siblings.some(x => x.is_custom && x.available) ? ' + custom' : ''}</span></div>

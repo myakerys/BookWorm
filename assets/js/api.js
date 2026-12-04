@@ -23,6 +23,9 @@ const ERRORS = {
   RATE_LIMIT: 'Too many orders from this number in the last hour. Message us on WhatsApp instead.',
   NOT_FOUND: 'We couldn’t find that order. Check the link and try again.',
   DESIGN_CLOSED: 'This order can’t take new design files any more. Send it to us on WhatsApp.',
+  NO_ROLLS: 'No dice left. Every bookmark you order gives you another roll.',
+  GAME_CLOSED: 'This order was cancelled, so it can’t roll dice.',
+  GAME_LIVE_ONLY: 'The board game needs the live database.',
 };
 export function friendlyError(e) {
   const msg = String(e?.message || e || '');
@@ -108,7 +111,12 @@ const live = {
     must(await c.storage.from('designs').upload(path, blob, { contentType: type, upsert: false }));
     return must(await c.rpc('add_design_file', { p_code: code, p_token: token, p_path: path, p_name: name || 'design', p_label: label || '' }));
   },
+  // Bookworm board (snakes & ladders): dice are rolled on the server.
+  async getGame(code, token) { const c = await sb(); return must(await c.rpc('get_game', { p_code: code, p_token: token })); },
+  async rollDice(code, token) { const c = await sb(); return must(await c.rpc('roll_dice', { p_code: code, p_token: token })); },
   admin: {
+    async prizes() { const c = await sb(); return must(await c.rpc('admin_prizes')); },
+    async redeemPrize(id, redeemed) { const c = await sb(); must(await c.rpc('admin_redeem_prize', { p_id: id, p_redeemed: redeemed })); },
     async session() {
       const c = await sb();
       const { data } = await c.auth.getSession();
@@ -215,7 +223,11 @@ const preview = {
     if (!write('bw_demo_orders', orders)) throw new Error('Storage full');
     return o.design_files;
   },
+  async getGame() { throw new Error('GAME_LIVE_ONLY'); },
+  async rollDice() { throw new Error('GAME_LIVE_ONLY'); },
   admin: {
+    async prizes() { return []; },
+    async redeemPrize() { /* nothing in preview */ },
     async session() { return read('bw_demo_admin', null); },
     async signIn(email) { const u = { email: email || 'preview@bookworm', preview: true }; write('bw_demo_admin', u); return u; },
     async signOut() { localStorage.removeItem('bw_demo_admin'); },

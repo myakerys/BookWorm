@@ -69,7 +69,7 @@ function shell() {
     ${MODE === 'preview' ? '<div class="demo-banner"><b>Preview mode</b> — you’re seeing orders placed in this browser only.</div>' : ''}
     <div class="wrap">
       <nav class="a-tabs" role="tablist">
-        ${[['orders', 'Orders'], ['products', 'Products'], ['bundles', 'Bundles & prices'], ['settings', 'Shop settings'], ['qr', 'QR code']]
+        ${[['orders', 'Orders'], ['rewards', 'Rewards'], ['products', 'Products'], ['bundles', 'Bundles & prices'], ['settings', 'Shop settings'], ['qr', 'QR code']]
           .map(([id, n]) => `<button role="tab" type="button" data-tab="${id}" aria-selected="${tab === id}">${n}${id === 'orders' ? '<span class="dot" id="newdot" hidden></span>' : ''}</button>`).join('')}
       </nav>
       <div id="view"></div>
@@ -87,7 +87,43 @@ async function refreshOrders() {
 }
 
 function render() {
-  ({ orders: renderOrders, products: renderProducts, bundles: renderBundles, settings: renderSettings, qr: renderQR })[tab]();
+  ({ orders: renderOrders, rewards: renderRewards, products: renderProducts, bundles: renderBundles, settings: renderSettings, qr: renderQR })[tab]();
+}
+
+/* =================== REWARDS (Bookworm board prizes) =================== */
+let rq = '';
+async function renderRewards() {
+  const v = $('#view'); if (!v) return;
+  v.innerHTML = '<div class="spinner" role="status" aria-label="Loading"></div>';
+  let list = [];
+  try { list = await A.prizes(); } catch (e) { console.error(e); v.innerHTML = `<p class="form-error">Could not load rewards: ${esc(friendlyError(e))}<br>Has supabase/game.sql been run?</p>`; return; }
+  if (tab !== 'rewards') return;
+  const stat = z => z.redeemed_at ? ['st-completed', 'Used'] : z.orders?.some(o => o.cancelled) ? ['st-cancelled', 'Void (order cancelled)']
+    : z.orders?.every(o => o.paid) ? ['pay-paid', 'Ready to use'] : ['pay-unpaid', 'Waiting for payment'];
+  const draw = () => {
+    const q = rq.trim().toUpperCase();
+    const shown = list.filter(z => !q || [z.code, z.phone, ...(z.orders || []).map(o => o.code + ' ' + o.name)].join(' ').toUpperCase().includes(q));
+    v.innerHTML = `
+      <div class="sec-head" style="margin:10px 0 14px"><div><h2 style="font-size:28px">Rewards</h2>
+        <p>Free-bookmark codes won on the Bookworm board.<br>At pick-up, find the code here. Give the bookmark only if it says <b>Ready to use</b>, then tap Mark used.</p></div></div>
+      <div class="filters" style="grid-template-columns:1fr"><input class="search" type="search" id="rq" placeholder="Search code, order, name or phone…" value="${esc(rq)}" aria-label="Search rewards"></div>
+      <div class="olist">${shown.map(z => { const [cls, label] = stat(z); return `
+        <div class="orow" style="cursor:default">
+          <span><span class="c">${esc(z.code)}</span> <span class="n">· won ${when(z.at)}</span></span>
+          <span>${z.redeemed_at ? `<button class="btn sm alt" type="button" data-unredeem="${z.id}">Undo</button>` : `<button class="btn sm" type="button" data-redeem="${z.id}" ${label === 'Ready to use' ? '' : 'disabled'}>Mark used</button>`}</span>
+          <span class="pills">${pill(cls, label)} <span class="small muted">WhatsApp ${esc(z.phone)} · orders ${(z.orders || []).map(o => `${esc(o.code)} (${esc(o.name)}${o.cancelled ? ', cancelled' : o.paid ? ', paid' : ', not paid yet'})`).join(', ')}</span></span>
+        </div>`; }).join('') || `<div class="empty"><img src="${WORM}" alt="" style="width:140px"><p>${list.length ? 'No code matches that search.' : 'No prizes won yet.'}</p></div>`}</div>`;
+    const inp = $('#rq');
+    inp.addEventListener('input', e => { rq = e.target.value; const p = e.target.selectionStart; draw(); const n = $('#rq'); n.focus(); n.setSelectionRange(p, p); });
+    v.querySelector('.olist').addEventListener('click', async e => {
+      const b = e.target.closest('[data-redeem],[data-unredeem]'); if (!b) return;
+      const id = +(b.dataset.redeem || b.dataset.unredeem), on = !!b.dataset.redeem;
+      b.disabled = true;
+      try { await A.redeemPrize(id, on); const z = list.find(x => x.id === id); z.redeemed_at = on ? new Date().toISOString() : null; draw(); toast(on ? 'Marked as used.' : 'Marked as not used.'); }
+      catch (err) { console.error(err); toast('Could not save: ' + esc(friendlyError(err))); b.disabled = false; }
+    });
+  };
+  draw();
 }
 
 /* =================== ORDERS =================== */

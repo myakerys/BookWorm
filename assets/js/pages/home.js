@@ -54,6 +54,7 @@ function drawBoard() {
   const board = document.getElementById('board');
   const hero = board.parentElement;
   const w = hero.clientWidth;
+  if (!w || !hero.clientHeight) return;   // not laid out yet (hidden tab) — the resize handler draws it later
   const cols = w >= 1100 ? 8 : w >= 720 ? 6 : 4;
   const sq = w / cols;
   const rows = Math.ceil(hero.clientHeight / sq) + 1;

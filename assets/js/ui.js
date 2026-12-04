@@ -1,6 +1,8 @@
 // Shared UI: header/footer, formatting, cards, toast, zoom lightbox, design picker.
-import { MODE } from './api.js';
+import { MODE, loadCatalog, api, myOrders } from './api.js';
+import { SEED } from './seed.js';
 import { cartCount } from './cart.js';
+import { startI18n, lang } from './i18n.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -10,9 +12,12 @@ export const lines2br = s => esc(s).replace(/\n/g, '<br>');
 export const params = () => new URLSearchParams(location.search);
 export const WORM = 'assets/img/brand/worm-full.png';
 export const WORM_HEAD = 'assets/img/brand/worm-head.png';
+export const SIZE = '12 cm × 3 cm';   // same for clip-on and magnetic
 
 export const icon = {
   bag: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
+  dice: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><circle cx="8.5" cy="8.5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.6" fill="currentColor" stroke="none"/></svg>',
+  search: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg>',
   zoom: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8M10.5 7.5v6M7.5 10.5h6"/></svg>',
   close: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   left: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>',
@@ -42,8 +47,19 @@ export function renderChrome(active, settings) {
             <a class="hide-sm" href="./#about">About</a>
             <a class="hide-sm" href="order.html" ${active === 'track' ? 'aria-current="page"' : ''}>Track order</a>
           </nav>
+          <button class="hbtn" type="button" id="search-btn" aria-label="Search" aria-expanded="false" aria-controls="hsearch">${icon.search}</button>
+          <button class="hbtn langbtn" type="button" data-lang data-noi18n>${lang() === 'id' ? 'EN' : 'ID'}</button>
+          <a class="hbtn gamebtn" id="game-btn" href="game.html" aria-label="Play the Bookworm game">${icon.dice}<span class="gcount" id="game-count"></span></a>
           <a class="cartbtn" href="cart.html" aria-label="Cart">${icon.bag}<span class="count" id="cart-count" data-n="0">0</span></a>
         </div>
+        <form class="hsearch" id="hsearch" action="shop.html" method="get" role="search" hidden>
+          <div class="wrap">
+            <input type="search" name="q" placeholder="Search books, authors or numbers" aria-label="Search" autocomplete="off" enterkeyhint="search" required
+              role="combobox" aria-autocomplete="list" aria-controls="suggest" aria-expanded="false">
+            <button class="btn sm" type="submit">Search</button>
+            <div class="suggest" id="suggest" role="listbox" aria-label="Suggestions" hidden></div>
+          </div>
+        </form>
       </header>`;
   }
   const foot = document.getElementById('site-footer');
@@ -77,7 +93,83 @@ export function renderChrome(active, settings) {
       </footer>`;
   }
   updateCartCount();
-  if (!chromeBound) { chromeBound = true; window.addEventListener('cart:change', () => updateCartCount(true)); }
+  paintGameBtn();
+  if (!chromeBound) {
+    findGame().then(paintGameBtn);
+    chromeBound = true;
+    window.addEventListener('cart:change', () => updateCartCount(true));
+    document.addEventListener('click', e => {
+      if (!e.target.closest('#search-btn')) return;
+      // the shop page has its own search box: just jump to it
+      const own = document.getElementById('q');
+      if (own) { own.scrollIntoView({ block: 'center', behavior: 'smooth' }); own.focus({ preventScroll: true }); return; }
+      const f = document.getElementById('hsearch'), btn = document.getElementById('search-btn');
+      f.hidden = !f.hidden;
+      btn.setAttribute('aria-expanded', String(!f.hidden));
+      if (!f.hidden) { f.querySelector('input').focus(); headerCatalog(); } else sugClose();
+    });
+    document.addEventListener('input', e => { if (e.target.matches('#hsearch input')) sugShow(e.target.value); });
+    document.addEventListener('focusin', e => { if (e.target.matches('#hsearch input') && e.target.value.trim()) sugShow(e.target.value); });
+    document.addEventListener('click', e => { if (!e.target.closest('#hsearch')) sugClose(); });
+    document.addEventListener('keydown', e => {
+      const f = document.getElementById('hsearch');
+      if (e.target.matches?.('#hsearch input')) {
+        const open = !document.getElementById('suggest').hidden;
+        if (e.key === 'ArrowDown' && open) { e.preventDefault(); sugHighlight(sugActive + 1); return; }
+        if (e.key === 'ArrowUp' && open) { e.preventDefault(); sugHighlight(sugActive - 1); return; }
+        if (e.key === 'Enter' && open && sugActive >= 0) { e.preventDefault(); location.href = sugOptions()[sugActive].href; return; }
+      }
+      if (e.key === 'Escape') {
+        if (sugClose()) return;   // first Escape closes the suggestions, the second the search bar
+        if (f && !f.hidden) { f.hidden = true; document.getElementById('search-btn')?.setAttribute('aria-expanded', 'false'); }
+      }
+    });
+  }
+  startI18n();
+}
+
+/* ---------------- header dice button: everyone can play; buyers go to their prize board, with rolls left ---------------- */
+let gameInfo = null, gamePromise = null;
+const GAME_KEY = 'bw_game';
+const findGame = () => (gamePromise ||= lookUpGame());
+// Link to this phone's prize board, or null if it has none (the game page uses this on the just-for-fun board).
+export const myGameLink = () => findGame().then(g => g?.link || null);
+async function lookUpGame() {
+  if (MODE !== 'live') return null;
+  const latest = myOrders()[0]?.code || '';   // a new order on this device means new rolls: don't trust the cache
+  try { const c = JSON.parse(sessionStorage.getItem(GAME_KEY)); if (c && c.latest === latest && Date.now() - c.at < 60000) return (gameInfo = c.g); } catch { /* ignore */ }
+  let g = null;
+  for (const o of myOrders().slice(0, 5)) {
+    try {
+      const s = await api.getGame(o.code, o.token);
+      if (s.order_cancelled) continue;
+      g = { link: `game.html?c=${encodeURIComponent(o.code)}&t=${encodeURIComponent(o.token)}`, n: s.rolls_left, ready: s.prizes.some(z => z.status === 'ready') };
+      break;
+    } catch { /* deleted order or game not set up */ }
+  }
+  try { sessionStorage.setItem(GAME_KEY, JSON.stringify({ at: Date.now(), latest, g })); } catch { /* ignore */ }
+  return (gameInfo = g);
+}
+function paintGameBtn() {
+  const b = document.getElementById('game-btn');
+  if (!b) return;
+  const g = gameInfo || { link: 'game.html', n: 0, ready: false, fun: true };   // no order: the just-for-fun board
+  const id = lang() === 'id';
+  b.href = g.link;
+  b.classList.toggle('has', g.n > 0);
+  const c = document.getElementById('game-count');
+  c.textContent = g.n > 0 ? g.n : g.ready ? '!' : '';
+  c.hidden = !c.textContent;
+  const label = g.fun ? (id ? 'Main game Bookworm' : 'Play the Bookworm game')
+    : g.n > 0 ? (id ? `Papan hadiah: sisa ${g.n} lemparan` : `Prize board: ${g.n} roll${g.n === 1 ? '' : 's'} left`) : (id ? 'Papan hadiah' : 'Prize board');
+  b.setAttribute('aria-label', label); b.title = label;
+}
+// The game page calls this after each roll so the header badge stays right.
+export function setGameRolls(n, ready) {
+  if (!gameInfo) return;
+  gameInfo = { ...gameInfo, n, ready: !!ready };
+  try { sessionStorage.setItem(GAME_KEY, JSON.stringify({ at: Date.now(), latest: myOrders()[0]?.code || '', g: gameInfo })); } catch { /* ignore */ }
+  paintGameBtn();
 }
 
 export function updateCartCount(bump) {
@@ -86,6 +178,66 @@ export function updateCartCount(bump) {
   const n = cartCount();
   el.textContent = n; el.dataset.n = n;
   if (bump) { const b = el.closest('.cartbtn'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+}
+
+/* ---------------- search ---------------- */
+// Every word typed must appear in the title, author, format, number or description.
+// Indonesian format words work too (magnetik, jepit). Best matches first: title starts with it, then a word in the title, then the author.
+const fold = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const SYN = { clip: 'clip on clipon jepit', mag: 'magnetic magnetik magnet' };
+export function searchDesigns(cat, q) {
+  const words = fold(q).split(' ').filter(Boolean);
+  if (!words.length) return [];
+  const phrase = words.join(' ');
+  const out = [];
+  for (const d of cat.designs) {
+    const hay = ' ' + fold([d.title, d.author, catName(cat, d.category), SYN[d.category],
+      d.number ? `no ${d.number} ${String(d.number).padStart(2, '0')}` : '', d.is_custom ? 'custom own design sendiri' : '', d.description].join(' ')) + ' ';
+    if (!words.every(w => hay.includes(w))) continue;
+    const title = ' ' + fold(d.title), author = ' ' + fold(d.author);
+    const rank = title.startsWith(' ' + phrase) ? 0 : title.includes(' ' + words[0]) ? 1 : author.includes(' ' + words[0]) ? 2 : 3;
+    out.push([rank + (d.available ? 0 : 0.5), d.sort ?? 0, d]);
+  }
+  return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+}
+
+// Suggestions under the header search box, shown while typing.
+let catP = null;
+const headerCatalog = () => (catP ||= loadCatalog().catch(() => SEED));
+let sugActive = -1;
+function sugOptions() { return [...document.querySelectorAll('#suggest [role=option]')]; }
+function sugHighlight(i) {
+  const opts = sugOptions(), input = document.querySelector('#hsearch input');
+  sugActive = opts.length ? (i + opts.length) % opts.length : -1;
+  opts.forEach((o, n) => o.setAttribute('aria-selected', String(n === sugActive)));
+  if (sugActive >= 0) { input.setAttribute('aria-activedescendant', opts[sugActive].id); opts[sugActive].scrollIntoView({ block: 'nearest' }); }
+  else input.removeAttribute('aria-activedescendant');
+}
+function sugClose() {
+  const box = document.getElementById('suggest');
+  if (!box || box.hidden) return false;
+  box.hidden = true; box.innerHTML = ''; sugActive = -1;
+  const input = document.querySelector('#hsearch input');
+  input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant');
+  return true;
+}
+async function sugShow(q) {
+  const box = document.getElementById('suggest'), input = document.querySelector('#hsearch input');
+  if (!box) return;
+  if (!q.trim()) { sugClose(); return; }
+  const cat = await headerCatalog();
+  if (input.value !== q) return;   // they kept typing
+  const found = searchDesigns(cat, q);
+  box.innerHTML = found.length
+    ? found.slice(0, 6).map((d, i) => `
+        <a class="sug" role="option" id="sug-${i}" aria-selected="false" href="product.html?id=${encodeURIComponent(d.id)}">
+          <img src="${esc(d.images?.length ? thumbOf(d) : WORM_HEAD)}" alt="" loading="lazy">
+          <span><b>${esc(d.title)}</b><small>${d.author ? esc(d.author) + ' · ' : ''}${esc(catName(cat, d.category))}${d.available ? '' : ' · Sold out'}</small></span>
+        </a>`).join('') +
+      `<a class="sug all" role="option" id="sug-all" aria-selected="false" href="shop.html?q=${encodeURIComponent(q.trim())}">See all results for “${esc(q.trim())}”</a>`
+    : `<p class="sug none">No matches yet. Try a title or author.</p>`;
+  box.hidden = false; sugActive = -1;
+  input.setAttribute('aria-expanded', 'true');
 }
 
 /* ---------------- product helpers ---------------- */
