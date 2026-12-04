@@ -29,7 +29,7 @@ $('#formats').innerHTML = cat.categories.map(c => `
       <p>${esc(c.blurb || '')}</p>
       <span class="go">${live.filter(d => d.category === c.id).length} designs →</span>
     </div>
-    <div class="fan">${pick(c.id, 2).map(d => `<img src="${esc(c.id === 'mag' && d.images[1] ? d.images[1] : thumbOf(d))}" alt="" loading="lazy">`).join('')}</div>
+    <div class="fan">${pick(c.id, 2).map(d => `<img src="${esc((c.id === 'mag' && d.images.find(src => /-a\.\w+$/.test(src))) || thumbOf(d))}" alt="" loading="lazy">`).join('')}</div>
   </a>`).join('');
 
 $('#featured').innerHTML = live.map(d => productCard(d, cat)).join('');
@@ -57,7 +57,8 @@ function drawBoard() {
   const cols = w >= 1100 ? 8 : w >= 720 ? 6 : 4;
   const sq = w / cols;
   const rows = Math.ceil(hero.clientHeight / sq) + 1;
-  const palette = [['blush', 'rose'], ['sage', 'cream'], ['blush', 'clay'], ['rose', 'blush'], ['cream', 'sage']];
+  // Each row is a [light, dark] pair; (c + r) % 2 then gives a true checkerboard (no two neighbours alike).
+  const palette = [['blush', 'rose'], ['cream', 'sage'], ['blush', 'clay'], ['cream', 'rose'], ['blush', 'sage']];
   board.style.setProperty('--cols', cols);
   board.style.setProperty('--sq', sq + 'px');
   let html = '';

@@ -22,6 +22,7 @@ const ERRORS = {
   BAD_QTY: 'Please check the quantities in your cart.',
   RATE_LIMIT: 'Too many orders from this number in the last hour. Message us on WhatsApp instead.',
   NOT_FOUND: 'We couldn’t find that order. Check the link and try again.',
+  DESIGN_CLOSED: 'This order can’t take new design files any more. Send it to us on WhatsApp.',
 };
 export function friendlyError(e) {
   const msg = String(e?.message || e || '');
@@ -51,7 +52,7 @@ export async function compressImage(file, { max = 1600, type = 'image/jpeg', qua
   } catch { return file; } // e.g. HEIC on browsers that can't decode it: upload as-is
 }
 const blobToDataUrl = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
-const extOf = b => ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf', 'image/heic': 'heic' }[b.type] || 'bin');
+const extOf = b => ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf', 'image/heic': 'heic', 'image/heif': 'heif' }[b.type] || 'bin');
 
 /* ---------------- my orders (this device) ---------------- */
 export function rememberOrder(o) {
@@ -99,6 +100,14 @@ const live = {
     must(await c.rpc('submit_payment_proof', { p_code: code, p_token: token, p_path: path }));
     return path;
   },
+  // The customer's own design for a custom bookmark: kept at full quality (no compression).
+  async uploadDesign(code, token, blob, name, label) {
+    const c = await sb();
+    const type = blob.type || (/\.pdf$/i.test(name) ? 'application/pdf' : /\.hei[cf]$/i.test(name) ? 'image/heic' : 'application/octet-stream');
+    const path = `${code}/${token}/design-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${extOf({ type })}`;
+    must(await c.storage.from('designs').upload(path, blob, { contentType: type, upsert: false }));
+    return must(await c.rpc('add_design_file', { p_code: code, p_token: token, p_path: path, p_name: name || 'design', p_label: label || '' }));
+  },
   admin: {
     async session() {
       const c = await sb();
@@ -124,6 +133,10 @@ const live = {
     async proofUrl(path) {
       const c = await sb();
       return must(await c.storage.from('proofs').createSignedUrl(path, 3600)).signedUrl;
+    },
+    async designUrl(path, download) {
+      const c = await sb();
+      return must(await c.storage.from('designs').createSignedUrl(path, 3600, download ? { download } : undefined)).signedUrl;
     },
     async saveDesign(d) { const c = await sb(); return must(await c.from('designs').upsert(d).select().single()); },
     async deleteDesign(id) { const c = await sb(); must(await c.from('designs').delete().eq('id', id)); },
@@ -193,6 +206,15 @@ const preview = {
     if (!write('bw_demo_orders', orders)) throw new Error('Storage full');
     return o.proof_path;
   },
+  async uploadDesign(code, token, blob, name, label) {
+    const orders = read('bw_demo_orders', []);
+    const o = orders.find(x => x.code === code && x.token === token);
+    if (!o) throw new Error('NOT_FOUND');
+    const small = blob.type?.startsWith('image/') ? await blobToDataUrl(await compressImage(blob, { max: 700, quality: 0.7 })) : 'preview-file';
+    (o.design_files ||= []).push({ path: small, name, label, at: new Date().toISOString() });
+    if (!write('bw_demo_orders', orders)) throw new Error('Storage full');
+    return o.design_files;
+  },
   admin: {
     async session() { return read('bw_demo_admin', null); },
     async signIn(email) { const u = { email: email || 'preview@bookworm', preview: true }; write('bw_demo_admin', u); return u; },
@@ -203,6 +225,7 @@ const preview = {
       const o = orders.find(x => x.id === id); Object.assign(o, patch); write('bw_demo_orders', orders); return o;
     },
     async proofUrl(path) { return path; },
+    async designUrl(path) { return path; },
     async saveDesign(d) { const cat = demoCatalog(); const i = cat.designs.findIndex(x => x.id === d.id); i >= 0 ? cat.designs[i] = { ...cat.designs[i], ...d } : cat.designs.push(d); cat.designs.sort((a, b) => a.sort - b.sort); saveDemoCatalog(cat); return d; },
     async deleteDesign(id) { const cat = demoCatalog(); cat.designs = cat.designs.filter(x => x.id !== id); saveDemoCatalog(cat); },
     async saveCategory(c) { const cat = demoCatalog(); Object.assign(cat.categories.find(x => x.id === c.id), c); saveDemoCatalog(cat); return c; },

@@ -4,6 +4,7 @@ import { indexCatalog, bundleRegular } from '../pricing.js';
 import { $, $$, esc, rp, renderChrome, productCard, lightbox, toast, thumbOf, params, fatal, lines2br, numLabel,
   stepperHtml, bindStepper, WORM_HEAD, icon } from '../ui.js';
 import { SEED } from '../seed.js';
+import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js';
 
 renderChrome('shop', SEED.settings);
 const page = $('#page');
@@ -17,7 +18,12 @@ if (!d) { fatal(page, 'That bookmark has wandered off the shelf.'); throw new Er
 const c = idx.category[d.category];
 const s = cat.settings;
 const siblings = cat.designs.filter(x => x.category === d.category);
-const labels = d.category === 'mag' && d.images.length > 1 ? ['Both sides', 'Side one', 'Side two'] : [];
+// Magnetic photos are named …-stand / … / …-a / …-b; anything uploaded later just gets no label.
+const labelOf = src => {
+  const m = /mag-[\w-]+?(-stand|-a|-b)?\.\w+(\?.*)?$/.exec(src);
+  return m ? ({ '-stand': 'Standing up', '-a': 'Side one', '-b': 'Side two' }[m[1]] || 'Both sides') : '';
+};
+const labels = d.category === 'mag' && d.images.length > 1 ? d.images.map(labelOf) : [];
 const pairBundle = cat.bundles.filter(b => b.available && b.slots.includes(d.category))
   .sort((a, b) => (bundleRegular(b, idx) - b.price) - (bundleRegular(a, idx) - a.price))
   .find(b => new Set(b.slots).size > 1) || cat.bundles.find(b => b.available && b.slots.includes(d.category));
@@ -36,7 +42,7 @@ page.innerHTML = `
         ${d.images.length > 1 ? `<div class="thumbs" id="thumbs">${d.images.map((src, i) => `
           <button type="button" data-i="${i}" aria-current="${i === 0}" aria-label="${esc(labels[i] || 'Image ' + (i + 1))}">
             <img src="${esc(src)}" alt="">${labels[i] ? '' : ''}</button>`).join('')}</div>
-          ${labels.length ? `<p class="small muted" style="margin:8px 0 0">${labels.slice(0, d.images.length).join(' · ')}</p>` : ''}` : ''}
+          ${labels.length && labels.every(Boolean) ? `<p class="small muted" style="margin:8px 0 0">${labels.join(' · ')}</p>` : ''}` : ''}
       </div>
 
       <div class="buybox">
@@ -44,7 +50,7 @@ page.innerHTML = `
         <h1>${esc(d.title)}</h1>
         ${d.author ? `<p class="by book">${esc(d.author)}</p>` : ''}
         <p class="price">${rp(c.price)}</p>
-        <p class="desc">${lines2br(d.description)}</p>
+        ${d.description ? `<p class="desc">${lines2br(d.description)}</p>` : ''}
 
         <div class="field-label">Design <span>${siblings.filter(x => x.available && !x.is_custom).length} designs${siblings.some(x => x.is_custom && x.available) ? ' + custom' : ''}</span></div>
         <div class="swatches">${siblings.map(x => `
@@ -52,10 +58,25 @@ page.innerHTML = `
             ${x.is_custom && !x.images.length ? '<span class="plus">you</span>' : `<img src="${esc(thumbOf(x))}" alt="${esc(x.title)}" loading="lazy">`}</a>`).join('')}</div>
 
         ${d.is_custom ? `
-          <label class="field note-field"><span>Describe your design <em>(character, quote, book, colours)</em></span>
+          <div class="field-label">Your design</div>
+          <div class="cmode" role="radiogroup" aria-label="Your design">
+            <label class="choice"><input type="radio" name="cmode" value="describe" checked>
+              <span><b>Draw it for me</b><small>Describe it and we’ll design it.</small></span></label>
+            <label class="choice"><input type="radio" name="cmode" value="file">
+              <span><b>I have my design</b><small>Upload it and we’ll print it as is.</small></span></label>
+          </div>
+          <div id="file-box" class="field" hidden>
+            <div class="upload">
+              <label class="btn sm alt" for="dfile">Choose file</label>
+              <input id="dfile" type="file" accept="${DESIGN_ACCEPT}" class="sr">
+              <span id="dfile-name" class="small muted">PNG, JPG or PDF · max 15 MB</span>
+            </div>
+            <span class="err" id="file-err" hidden></span>
+          </div>
+          <label class="field note-field"><span id="note-label">Describe your design <em>(character, quote, book, colours)</em></span>
             <textarea id="note" maxlength="500" placeholder="e.g. Heathcliff on the moors with ‘whatever our souls are made of’"></textarea>
             <span class="err" id="note-err" hidden>Tell us a little about the design first.</span></label>
-          <p class="small muted" style="margin:-6px 0 0">We’ll confirm the sketch with you on WhatsApp.</p>` : ''}
+          <p class="small muted" id="custom-tip" style="margin:-6px 0 0">We’ll confirm the sketch with you on WhatsApp.</p>` : ''}
 
         <div class="buyrow">
           ${d.available ? stepperHtml(1) : ''}
@@ -93,16 +114,46 @@ $('#stage').addEventListener('click', open);
 $('#stage').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
 
 const step = $('.buyrow .stepper') && bindStepper($('.buyrow .stepper'));
-$('#add').addEventListener('click', () => {
-  let note = '';
+
+// Custom bookmarks: describe it, or upload a finished design.
+let picked = null;
+const mode = () => document.querySelector('[name=cmode]:checked')?.value || 'describe';
+const showMode = () => {
+  const own = mode() === 'file';
+  $('#file-box').hidden = !own;
+  $('#note-label').innerHTML = own ? 'Anything to add? <em>(optional · size, which side, colours)</em>' : 'Describe your design <em>(character, quote, book, colours)</em>';
+  $('#note').placeholder = own ? 'e.g. Front only, keep the white border' : 'e.g. Heathcliff on the moors with ‘whatever our souls are made of’';
+  $('#custom-tip').textContent = own ? 'We’ll check the file and message you on WhatsApp if anything needs fixing.' : 'We’ll confirm the sketch with you on WhatsApp.';
+  $('#note-err').hidden = true; $('#file-err').hidden = true;
+};
+if (d.is_custom) {
+  $$('[name=cmode]').forEach(r => r.addEventListener('change', showMode));
+  $('#dfile').addEventListener('change', e => {
+    const f = e.target.files[0] || null;
+    const bad = f && checkDesignFile(f);
+    picked = f && !bad ? f : null;
+    if (bad) e.target.value = '';
+    $('#file-err').textContent = bad || ''; $('#file-err').hidden = !bad;
+    $('#dfile-name').textContent = picked ? '✓ ' + picked.name : 'PNG, JPG or PDF · max 15 MB';
+  });
+}
+
+$('#add').addEventListener('click', async () => {
+  let note = '', file = null;
   if (d.is_custom) {
     note = $('#note').value.trim();
-    $('#note-err').hidden = note.length >= 3;
-    if (note.length < 3) { $('#note').focus(); return; }
+    if (mode() === 'file') {
+      if (!picked) { $('#file-err').textContent = 'Choose your design file first.'; $('#file-err').hidden = false; $('#dfile').focus(); return; }
+      try { file = await putFile(picked); }
+      catch { $('#file-err').textContent = 'Your browser couldn’t keep this file. Try another browser, or send it to us on WhatsApp after ordering.'; $('#file-err').hidden = false; return; }
+    } else {
+      $('#note-err').hidden = note.length >= 3;
+      if (note.length < 3) { $('#note').focus(); return; }
+    }
   }
   const qty = step ? step.get() : 1;
-  addSingle(d.id, qty, note);
-  if (d.is_custom) $('#note').value = '';
+  addSingle(d.id, qty, note, file);
+  if (d.is_custom) { $('#note').value = ''; picked = null; $('#dfile').value = ''; $('#dfile-name').textContent = 'PNG, JPG or PDF · max 15 MB'; }
   toast(`<b>${qty} × ${esc(d.title)}</b> added · ${rp(c.price * qty)}`, { img: d.images.length ? thumbOf(d) : WORM_HEAD, action: { href: 'cart.html', label: 'View cart' } });
 });
 

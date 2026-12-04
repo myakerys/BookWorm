@@ -1,8 +1,9 @@
 import { loadCatalog } from '../api.js';
-import { getCart, setQty, removeLine, removeSet, changeDesign, setNote } from '../cart.js';
+import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile } from '../cart.js';
 import { priceCart, bundleRegular, indexCatalog } from '../pricing.js';
-import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, WORM, WORM_HEAD } from '../ui.js';
+import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, WORM_HEAD } from '../ui.js';
 import { SEED } from '../seed.js';
+import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -62,7 +63,10 @@ function singleRow(r) {
     <div>
       <h3>${esc(d.title)}</h3>
       <p class="sub">${esc(r.category.name)} · ${rp(r.unit)} each</p>
-      ${d.is_custom ? `<textarea class="input" data-note="${l.id}" maxlength="500" style="margin-top:8px;min-height:60px;font-size:14px" placeholder="Describe your custom design" aria-label="Describe your custom design">${esc(l.note || '')}</textarea>` : ''}
+      ${d.is_custom ? `
+        ${l.file ? `<div style="margin-top:8px"><span class="file-chip">${esc(fileChip(l.file))}<button type="button" data-unfile="${l.id}" aria-label="Remove design file">×</button></span></div>` : ''}
+        <textarea class="input" data-note="${l.id}" maxlength="500" style="margin-top:8px;min-height:60px;font-size:14px" placeholder="${l.file ? 'Anything to add? (optional)' : 'Describe your custom design'}" aria-label="${l.file ? 'Anything to add about your design' : 'Describe your custom design'}">${esc(l.note || '')}</textarea>
+        <label class="file-add">${l.file ? 'Replace design file' : 'Or upload your own design'}<input type="file" class="sr" accept="${DESIGN_ACCEPT}" data-file="${l.id}"></label>` : ''}
       ${r.problem ? `<p class="warn">${esc(r.problem)}</p>` : ''}
       <div class="row">
         <div data-line="${l.id}">${stepperHtml(r.qty, { min: 1, max: 200, sm: true })}</div>
@@ -83,7 +87,7 @@ function bundleRow(r) {
       <p class="sub">${b.slots.map(s => esc(idx.category[s]?.name || s)).join(' + ')} · ${rp(r.unit)} each</p>
       <div class="sets">${r.sets.map((set, si) => `
         <div class="set"><span class="k">${si + 1}</span>
-          <span class="picks">${set.map(p => `<span class="pick">${p.design ? `<img src="${esc(img(p.design))}" alt="">${esc(p.design.title)}${p.note ? ` <em class="muted">(“${esc(p.note)}”)</em>` : ''}` : '<em class="muted">missing</em>'}</span>`).join('<span class="muted">+</span>')}</span>
+          <span class="picks">${set.map(p => `<span class="pick">${p.design ? `<img src="${esc(img(p.design))}" alt="">${esc(p.design.title)}${p.file ? ` <em class="muted">${esc(fileChip(p.file))}</em>` : ''}${p.note ? ` <em class="muted">(“${esc(p.note)}”)</em>` : ''}` : '<em class="muted">missing</em>'}</span>`).join('<span class="muted">+</span>')}</span>
           ${r.sets.length > 1 ? `<button class="x" type="button" data-rmset="${l.id}:${si}" aria-label="Remove bundle ${si + 1}">×</button>` : ''}
         </div>`).join('')}</div>
       ${r.problem ? `<p class="warn">${esc(r.problem)}</p>` : ''}
@@ -107,6 +111,8 @@ page.addEventListener('click', async e => {
     const input = step.parentElement.querySelector('input');
     setQty(id, Math.max(1, +input.value + +step.dataset.step)); draw(); return;
   }
+  const uf = t.closest('[data-unfile]');
+  if (uf) { setFile(uf.dataset.unfile, null); draw(); return; }
   const rm = t.closest('[data-remove]');
   if (rm) { removeLine(rm.dataset.remove); draw(); return; }
   const rs = t.closest('[data-rmset]');
@@ -128,7 +134,16 @@ page.addEventListener('change', e => {
   if (input) { setQty(input.closest('[data-line]').dataset.line, Math.max(1, Math.min(200, Math.round(+input.value) || 1))); draw(); }
   const note = e.target.closest('[data-note]');
   if (note) { setNote(note.dataset.note, note.value.trim()); draw(); }
+  const fi = e.target.closest('[data-file]');
+  if (fi) {
+    const f = fi.files[0]; if (!f) return;
+    const bad = checkDesignFile(f);
+    if (bad) { toast(esc(bad)); fi.value = ''; return; }
+    putFile(f).then(ref => { setFile(fi.dataset.file, ref); draw(); })
+      .catch(() => toast('Your browser couldn’t keep this file. Send it to us on WhatsApp after ordering.'));
+  }
 });
 window.addEventListener('cart:change', () => { if (!page.contains(document.activeElement) || document.activeElement === document.body) draw(); });
 
 draw();
+cleanupFiles(cartFiles(getCart().lines).map(x => x.file.id));

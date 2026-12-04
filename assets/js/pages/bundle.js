@@ -3,6 +3,7 @@ import { getCart, putBundle } from '../cart.js';
 import { indexCatalog, bundleRegular } from '../pricing.js';
 import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, WORM_HEAD, catName } from '../ui.js';
 import { SEED } from '../seed.js';
+import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js';
 
 renderChrome('bundles', SEED.settings);
 const page = $('#page');
@@ -24,7 +25,7 @@ const pre = idx.design[q.get('pick')];
 if (!editLine && pre) { const k = b.slots.indexOf(pre.category); if (k >= 0) sets[0][k] = { design: pre.id, note: '' }; }
 document.title = `${b.name} bundle — Bookworm`;
 
-const filled = p => p && idx.design[p.design] && (!idx.design[p.design].is_custom || (p.note || '').trim().length >= 3);
+const filled = p => p && idx.design[p.design] && (!idx.design[p.design].is_custom || !!p.file || (p.note || '').trim().length >= 3);
 const missing = () => sets.reduce((a, s) => a + s.filter(p => !filled(p)).length, 0);
 
 page.innerHTML = `
@@ -60,7 +61,11 @@ function slotHtml(si, k) {
       ${d ? `<img src="${esc(d.images.length ? thumbOf(d) : WORM_HEAD)}" alt="">` : `<span class="ph tile cat-${esc(b.slots[k])}">+</span>`}
       <span><small>${esc(label)}</small><b>${d ? esc(d.title) : 'Choose design'}</b></span>
     </button>
-    ${d?.is_custom ? `<textarea class="input" data-note="${si}-${k}" maxlength="500" placeholder="Describe your custom design" aria-label="Describe your custom design">${esc(p.note || '')}</textarea>` : ''}
+    ${d?.is_custom ? `
+      ${p.file ? `<span class="file-chip">${esc(fileChip(p.file))}<button type="button" data-unfile="${si}-${k}" aria-label="Remove design file">×</button></span>` : ''}
+      <textarea class="input" data-note="${si}-${k}" maxlength="500" placeholder="${p.file ? 'Anything to add? (optional)' : 'Describe your custom design'}" aria-label="${p.file ? 'Anything to add about your design' : 'Describe your custom design'}">${esc(p.note || '')}</textarea>
+      <label class="file-add">${p.file ? 'Replace design file' : 'Or upload your own design'}<input type="file" class="sr" accept="${DESIGN_ACCEPT}" data-file="${si}-${k}"></label>
+      <span class="err" data-ferr="${si}-${k}" hidden></span>` : ''}
   </div>`;
 }
 
@@ -89,7 +94,8 @@ $('#builder').addEventListener('click', async e => {
     const si = +slot.dataset.s, k = +slot.dataset.k;
     const id = await pickDesign(cat, b.slots[k], sets[si][k]?.design);
     if (id) {
-      sets[si][k] = { design: id, note: sets[si][k]?.design === id ? sets[si][k].note : '' };
+      const keep = sets[si][k]?.design === id;
+      sets[si][k] = { design: id, note: keep ? sets[si][k].note : '', ...(keep && sets[si][k].file ? { file: sets[si][k].file } : {}) };
       draw();
       if (idx.design[id].is_custom) $(`[data-note="${si}-${k}"]`)?.focus();
       else {
@@ -100,6 +106,8 @@ $('#builder').addEventListener('click', async e => {
     }
     return;
   }
+  const uf = e.target.closest('[data-unfile]');
+  if (uf) { const [si, k] = uf.dataset.unfile.split('-').map(Number); delete sets[si][k].file; draw(); return; }
   const cp = e.target.closest('[data-copy]');
   if (cp) { const si = +cp.dataset.copy; sets[si] = sets[si - 1].map(p => p && { ...p }); draw(); return; }
   const del = e.target.closest('[data-del]');
@@ -112,6 +120,17 @@ $('#builder').addEventListener('input', e => {
   sets[si][k].note = t.value;
   $(`#set-${si}`).classList.toggle('incomplete', !sets[si].every(filled));
   bar();
+});
+
+$('#builder').addEventListener('change', async e => {
+  const t = e.target.closest('[data-file]');
+  if (!t?.files[0]) return;
+  const [si, k] = t.dataset.file.split('-').map(Number);
+  const err = $(`[data-ferr="${si}-${k}"]`);
+  const bad = checkDesignFile(t.files[0]);
+  if (bad) { err.textContent = bad; err.hidden = false; t.value = ''; return; }
+  try { sets[si][k].file = await putFile(t.files[0]); draw(); }
+  catch { err.textContent = 'Your browser couldn’t keep this file. Send it to us on WhatsApp after ordering.'; err.hidden = false; }
 });
 
 $('#go').addEventListener('click', () => {
@@ -127,7 +146,7 @@ $('#go').addEventListener('click', () => {
     <div class="sets" style="margin:0 0 16px">${sets.map((s, si) => `
       <div class="set"><span class="k">${si + 1}</span><span class="picks">${s.map(p => {
         const d = idx.design[p.design];
-        return `<span class="pick"><img src="${esc(d.images.length ? thumbOf(d) : WORM_HEAD)}" alt="">${esc(d.title)}${p.note ? ` <em class="muted">(“${esc(p.note)}”)</em>` : ''}</span>`;
+        return `<span class="pick"><img src="${esc(d.images.length ? thumbOf(d) : WORM_HEAD)}" alt="">${esc(d.title)}${p.file ? ` <em class="muted">${esc(fileChip(p.file))}</em>` : ''}${p.note ? ` <em class="muted">(“${esc(p.note)}”)</em>` : ''}</span>`;
       }).join('<span class="muted">+</span>')}</span></div>`).join('')}</div>
     <div class="tot"><span>Regular price</span><span>${rp(reg * n)}</span></div>
     <div class="tot save"><span>Bundle savings</span><span>−${rp((reg - b.price) * n)}</span></div>

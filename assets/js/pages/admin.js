@@ -120,7 +120,7 @@ function renderOrders() {
         <span><span class="c">${esc(o.code)}</span> <span class="n">· ${esc(o.customer_name)}</span></span>
         <span class="t">${rp(o.total)}</span>
         <span class="pills">${pill('st-' + o.status, o.status)} ${pill('pay-' + o.payment_status, (o.payment_method === 'cod' && o.payment_status === 'unpaid') ? 'Cash on pick-up' : PAY[o.payment_status])}
-          ${o.fulfillment === 'delivery' ? pill('', 'Delivery') : ''}<time>${when(o.created_at)}</time></span>
+          ${o.fulfillment === 'delivery' ? pill('', 'Delivery') : ''}${o.design_files?.length ? pill('', `📎 ${o.design_files.length} design file${o.design_files.length > 1 ? 's' : ''}`) : ''}<time>${when(o.created_at)}</time></span>
       </button>`).join('') || `<div class="empty"><img src="${WORM}" alt="" style="width:140px"><p>No orders here yet.</p></div>`}</div>`;
   $('#fs').value = f.status; $('#fp').value = f.pay;
   $('#q').addEventListener('input', e => { f.q = e.target.value; const p = e.target.selectionStart; renderOrders(); const n = $('#q'); n.focus(); n.setSelectionRange(p, p); });
@@ -159,6 +159,13 @@ function openOrder(code) {
         <div class="tot"><span>Regular</span><span>${rp(o.regular_total)}</span></div>
         ${o.discount ? `<div class="tot save"><span>Bundle savings</span><span>−${rp(o.discount)}</span></div>` : ''}
         <div class="tot big"><span>Total</span><span>${rp(o.total)}</span></div></div>
+      ${o.design_files?.length ? `<h4>Customer’s design files</h4>
+      <div class="card2">${o.design_files.map((f, i) => `
+        <div data-df="${i}" style="display:flex;gap:12px;align-items:center;${i ? 'margin-top:12px' : ''}">
+          <span class="df-thumb" style="width:64px;height:64px;flex:none;display:grid;place-items:center;border-radius:10px;background:var(--cream);font-size:24px">📎</span>
+          <span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(f.name || 'design')}</b><br><small class="muted">${esc(f.label || '')}</small></span>
+          <span class="btnrow df-btns"><span class="small muted">Loading…</span></span>
+        </div>`).join('')}</div>` : ''}
       <h4>Payment</h4>
       <div class="card2" id="paybox">
         ${o.proof_path ? '<div id="proofslot"><div class="spinner" style="margin:10px"></div></div>' : `<p style="margin:0 0 10px" class="muted">${o.payment_method === 'cod' ? 'Pays cash on pick-up / delivery.' : 'No proof uploaded yet.'}</p>`}
@@ -185,6 +192,14 @@ function openOrder(code) {
           : `<a href="${esc(url)}" target="_blank" rel="noopener"><img class="proof" src="${esc(url)}" alt="Payment proof for ${esc(o.code)}"></a>`;
       } catch (e) { body.querySelector('#proofslot').innerHTML = `<p class="form-error">Couldn’t load the proof: ${esc(friendlyError(e))}</p>`; }
     }
+    (o.design_files || []).forEach(async (f, i) => {
+      const row = body.querySelector(`[data-df="${i}"]`);
+      try {
+        const [url, dl] = await Promise.all([A.designUrl(f.path), A.designUrl(f.path, f.name || true)]);
+        if (/\.(png|jpe?g|webp)$/i.test(f.path) || /^data:image/.test(f.path)) row.querySelector('.df-thumb').innerHTML = `<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="${esc(f.name || 'Design')}" style="width:64px;height:64px;object-fit:contain"></a>`;
+        row.querySelector('.df-btns').innerHTML = `<a class="btn sm alt" href="${esc(url)}" target="_blank" rel="noopener">Open</a><a class="btn sm alt" href="${esc(dl)}" download>Download</a>`;
+      } catch (e) { row.querySelector('.df-btns').innerHTML = `<span class="form-error" style="margin:0">Couldn’t load: ${esc(friendlyError(e))}</span>`; }
+    });
     const save = async patch => {
       try {
         const saved = await A.updateOrder(o.id, patch);

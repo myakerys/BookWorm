@@ -3,6 +3,7 @@ import { getCart, clearCart } from '../cart.js';
 import { priceCart } from '../pricing.js';
 import { $, $$, esc, rp, renderChrome, fatal, sheet, lines2br } from '../ui.js';
 import { SEED } from '../seed.js';
+import { cartFiles, getFile, deleteFile, noteWithFile, fileChip } from '../files.js';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -16,6 +17,7 @@ const P = priceCart(cart.lines, cat);
 if (!cart.lines.length) { location.replace('cart.html'); throw new Error('empty'); }
 if (!P.ok || !s.store_open) { location.replace('cart.html'); throw new Error('cart has problems'); }
 
+const designs = cartFiles(cart.lines, (id, kind) => kind === 'bundle' ? (cat.bundles.find(b => b.id === id)?.name || id) : (cat.designs.find(d => d.id === id)?.title || id));
 const draft = (() => { try { return JSON.parse(sessionStorage.getItem('bw_checkout')) || {}; } catch { return {}; } })();
 let proofFile = null;
 
@@ -73,8 +75,8 @@ page.innerHTML = `
     <aside class="summary patch white">
       <h2>Your order</h2>
       <div class="mini-items">${P.rows.map(r => r.line.kind === 'single'
-        ? `<div class="it"><span>${r.qty} × ${esc(r.design.title)}<small>${esc(r.category.name)}</small></span><b>${rp(r.total)}</b></div>`
-        : `<div class="it"><span>${r.qty} × ${esc(r.bundle.name)} bundle<small>${r.sets.map((set, i) => `${i + 1}) ${set.map(p => esc(p.design.title)).join(' + ')}`).join('<br>')}</small></span><b>${rp(r.total)}</b></div>`).join('')}</div>
+        ? `<div class="it"><span>${r.qty} × ${esc(r.design.title)}<small>${esc(r.category.name)}${r.line.file ? ' · ' + esc(fileChip(r.line.file)) : ''}</small></span><b>${rp(r.total)}</b></div>`
+        : `<div class="it"><span>${r.qty} × ${esc(r.bundle.name)} bundle<small>${r.sets.map((set, i) => `${i + 1}) ${set.map(p => esc(p.design.title) + (p.file ? ' (' + esc(fileChip(p.file)) + ')' : '')).join(' + ')}`).join('<br>')}</small></span><b>${rp(r.total)}</b></div>`).join('')}</div>
       <div class="tot"><span>Regular price</span><span>${rp(P.regular)}</span></div>
       ${P.savings ? `<div class="tot save"><span>Bundle savings</span><span>−${rp(P.savings)}</span></div>` : ''}
       <div class="tot big"><span>Total</span><span>${rp(P.total)}</span></div>
@@ -125,8 +127,8 @@ form.addEventListener('submit', e => {
     fulfillment: radio('fulfillment'), address: radio('fulfillment') === 'delivery' ? val('address') : '',
     payment_method: radio('payment'), notes: val('notes'),
     lines: cart.lines.map(l => l.kind === 'single'
-      ? { kind: 'single', design: l.design, qty: l.qty, note: l.note || '' }
-      : { kind: 'bundle', bundle: l.bundle, sets: l.sets.map(set => set.map(p => ({ design: p.design, note: p.note || '' }))) }),
+      ? { kind: 'single', design: l.design, qty: l.qty, note: noteWithFile(l.note, l.file) }
+      : { kind: 'bundle', bundle: l.bundle, sets: l.sets.map(set => set.map(p => ({ design: p.design, note: noteWithFile(p.note, p.file) }))) }),
   };
   sheet('Review your order', `
     <div class="mini-items">${$('.mini-items').innerHTML}</div>
@@ -153,14 +155,24 @@ form.addEventListener('submit', e => {
       try {
         const res = await api.placeOrder(payload);
         rememberOrder(res);
-        let upfail = false;
+        let upfail = false, designfail = false;
+        // the customer's own design files go up first: they matter more than the proof, which can be re-sent easily
+        for (const [n, x] of designs.entries()) {
+          btn.textContent = designs.length > 1 ? `Uploading design ${n + 1} of ${designs.length}…` : 'Uploading your design…';
+          try {
+            const rec = await getFile(x.file.id);
+            if (!rec?.blob) throw new Error('missing');
+            await api.uploadDesign(res.code, res.token, rec.blob, x.file.name, x.label);
+            deleteFile(x.file.id);
+          } catch (e3) { console.error(e3); designfail = true; }
+        }
         if (proofFile && payload.payment_method === 'transfer') {
           btn.textContent = 'Uploading proof…';
           try { await api.uploadProof(res.code, res.token, proofFile); } catch { upfail = true; }
         }
         clearCart();
         try { sessionStorage.removeItem('bw_checkout'); } catch { /* ignore */ }
-        location.href = `order.html?c=${encodeURIComponent(res.code)}&t=${encodeURIComponent(res.token)}&new=1${upfail ? '&upfail=1' : ''}`;
+        location.href = `order.html?c=${encodeURIComponent(res.code)}&t=${encodeURIComponent(res.token)}&new=1${upfail ? '&upfail=1' : ''}${designfail ? '&designfail=1' : ''}`;
       } catch (e2) {
         console.error(e2);
         dropCatalogCache();

@@ -12,7 +12,8 @@ export function indexCatalog(cat) {
 
 export const bundleRegular = (b, idx) => b.slots.reduce((a, s) => a + (idx.category[s]?.price || 0), 0);
 
-const noteOk = (d, note) => !d.is_custom || (note || '').trim().length >= 3;
+// A custom design needs a description, or the customer's own design file.
+const noteOk = (d, note, file) => !d.is_custom || !!file || (note || '').trim().length >= 3;
 
 // Returns one row per cart line plus totals and a list of problems.
 export function priceCart(lines, cat) {
@@ -28,7 +29,7 @@ export function priceCart(lines, cat) {
       const r = c.price * qty;
       let problem = '';
       if (!d.available) problem = 'Sold out — please remove it.';
-      else if (!noteOk(d, line.note)) problem = 'Describe your custom design.';
+      else if (!noteOk(d, line.note, line.file)) problem = 'Describe your custom design or upload it.';
       rows.push({ line, design: d, category: c, unit: c.price, qty, regular: r, total: r, problem });
       regular += r; total += r; count += qty;
     } else if (line.kind === 'bundle') {
@@ -41,9 +42,9 @@ export function priceCart(lines, cat) {
       const sets = line.sets.map(set => b.slots.map((slot, i) => {
         const pick = set[i] || {};
         const d = idx.design[pick.design];
-        const bad = !d || d.category !== slot || !d.available || !noteOk(d, pick.note);
-        if (bad && !problem) problem = !d ? 'Pick a design for every slot.' : !d.available ? `${d.title} is sold out — edit this bundle.` : 'Describe your custom design.';
-        return { slot, category: idx.category[slot], design: d, note: pick.note || '' };
+        const bad = !d || d.category !== slot || !d.available || !noteOk(d, pick.note, pick.file);
+        if (bad && !problem) problem = !d ? 'Pick a design for every slot.' : !d.available ? `${d.title} is sold out — edit this bundle.` : 'Describe your custom design or upload it.';
+        return { slot, category: idx.category[slot], design: d, note: pick.note || '', file: pick.file || null };
       }));
       rows.push({ line, bundle: b, unit: b.price, unitRegular: bundleRegular(b, idx), qty, regular: reg, total: tot, sets, problem });
       regular += reg; total += tot; count += qty * b.slots.length;

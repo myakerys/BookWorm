@@ -1,7 +1,9 @@
 // Shopping cart, saved in the browser so a refresh never loses it.
 // Line shapes:
-//   { id, kind: 'single', design, qty, note }
-//   { id, kind: 'bundle', bundle, sets: [[{ design, note }, ...], ...] }   (qty = sets.length)
+//   { id, kind: 'single', design, qty, note, file? }
+//   { id, kind: 'bundle', bundle, sets: [[{ design, note, file? }, ...], ...] }   (qty = sets.length)
+// file = { id, name, type, size }: the customer's own design, kept in IndexedDB (see files.js).
+import { deleteFile } from './files.js';
 const KEY = 'bw_cart_v2';
 
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -24,12 +26,12 @@ function save(c) {
 // Number of bookmarks (a 2-piece bundle counts as 2).
 export const cartCount = (c = getCart()) => c.lines.reduce((a, l) => a + (l.kind === 'single' ? l.qty : l.sets.reduce((n, s) => n + s.length, 0)), 0);
 
-export function addSingle(design, qty = 1, note = '') {
+export function addSingle(design, qty = 1, note = '', file = null) {
   const c = getCart();
   note = (note || '').trim();
-  const same = c.lines.find(l => l.kind === 'single' && l.design === design && (l.note || '') === note);
+  const same = !file && c.lines.find(l => l.kind === 'single' && l.design === design && (l.note || '') === note && !l.file);
   if (same) same.qty = Math.min(200, same.qty + qty);
-  else c.lines.push({ id: uid(), kind: 'single', design, qty: Math.min(200, qty), note });
+  else c.lines.push({ id: uid(), kind: 'single', design, qty: Math.min(200, qty), note, ...(file ? { file } : {}) });
   return save(c);
 }
 
@@ -47,11 +49,20 @@ export function setNote(id, note) {
   return save(c);
 }
 
+export function setFile(id, file) {
+  const c = getCart();
+  const l = c.lines.find(x => x.id === id);
+  if (!l) return c;
+  if (l.file && l.file.id !== file?.id) deleteFile(l.file.id);
+  if (file) l.file = file; else delete l.file;
+  return save(c);
+}
+
 export function changeDesign(id, design) {
   const c = getCart();
   const l = c.lines.find(x => x.id === id);
   if (!l) return c;
-  const twin = c.lines.find(x => x !== l && x.kind === 'single' && x.design === design && (x.note || '') === (l.note || ''));
+  const twin = !l.file && c.lines.find(x => x !== l && x.kind === 'single' && x.design === design && (x.note || '') === (l.note || '') && !x.file);
   if (twin) { twin.qty += l.qty; l.qty = 0; } else l.design = design;
   return save(c);
 }
@@ -66,7 +77,7 @@ export function removeLine(id) {
 // with lineId, replaces that line's sets after editing.
 export function putBundle(bundle, sets, lineId) {
   const c = getCart();
-  const clean = sets.map(s => s.map(p => ({ design: p.design, note: (p.note || '').trim() })));
+  const clean = sets.map(s => s.map(p => ({ design: p.design, note: (p.note || '').trim(), ...(p.file ? { file: p.file } : {}) })));
   const target = lineId ? c.lines.find(l => l.id === lineId) : c.lines.find(l => l.kind === 'bundle' && l.bundle === bundle);
   if (target && lineId) target.sets = clean;
   else if (target) target.sets.push(...clean);

@@ -2,6 +2,7 @@ import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js';
 import { orderText } from '../pricing.js';
 import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, WORM, WORM_HEAD } from '../ui.js';
 import { SEED } from '../seed.js';
+import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js';
 
 renderChrome('track', SEED.settings);
 const page = $('#page');
@@ -40,7 +41,11 @@ async function load() {
   const at = steps.indexOf(o.status);
   const needsProof = o.payment_method === 'transfer' && ['unpaid', 'rejected'].includes(o.payment_status);
   const payLabel = { unpaid: o.payment_method === 'cod' ? 'Pay on pick-up' : 'Waiting for payment', proof_submitted: 'Proof received — checking', paid: 'Paid', rejected: 'Proof not accepted — please re-upload', refunded: 'Refunded' }[o.payment_status] || o.payment_status;
-  const link = location.href.replace(/&(new|upfail)=1/g, '');
+  const link = location.href.replace(/&(new|upfail|designfail)=1/g, '');
+  const isCustom = id => !!cat.designs.find(d => d.id === id)?.is_custom;
+  const hasCustom = o.items.some(it => it.kind === 'single' ? isCustom(it.design_id) : it.sets.some(set => set.some(p => isCustom(p.design_id))));
+  const files = o.design_files || [];
+  const canAddDesign = !['completed', 'cancelled'].includes(o.status);
   const msg = `Hi Bookworm! I just placed an order.\n\n${orderText(o, rp)}\n\nOrder page: ${link}`;
 
   page.innerHTML = `
@@ -56,6 +61,7 @@ async function load() {
     <div class="track" aria-label="Order progress">${stepNames.map((n, i) => `<div class="${i < at ? 'done' : i === at ? 'now' : ''}"><b>${i + 1}</b>${n}</div>`).join('')}</div>`}
 
     ${q.get('upfail') ? '<p class="form-error">Your order is saved, but the payment proof didn’t upload. Please try again below.</p>' : ''}
+    ${q.get('designfail') ? '<p class="form-error">Your order is saved, but your design file didn’t upload. Please add it again below.</p>' : ''}
 
     <section class="box">
       <h2>Payment <span class="status-pill pay-${esc(o.payment_status)}" style="margin-left:auto;font-size:13px">${esc(payLabel)}</span></h2>
@@ -85,6 +91,18 @@ async function load() {
       <div class="tot big"><span>Total</span><span>${rp(o.total)}</span></div>
     </section>
 
+    ${hasCustom || files.length ? `
+    <section class="box">
+      <h2>Your design files</h2>
+      ${files.length ? `<div class="mini-items">${files.map(f => `<div class="it"><span>${esc(fileChip(f))}<small>${esc(f.label || '')}</small></span><b style="color:var(--ok)">✓ Received</b></div>`).join('')}</div>`
+        : '<p style="margin:0">Have a finished design? Upload it here and we’ll print it as is.</p>'}
+      ${canAddDesign ? `<div class="upload" style="margin-top:12px">
+        <label class="btn sm alt" for="dfile">${files.length ? 'Add another file' : 'Upload design'}</label>
+        <input id="dfile" type="file" accept="${DESIGN_ACCEPT}" class="sr">
+        <span id="dfile-msg" class="small muted">PNG, JPG or PDF · max 15 MB</span>
+      </div>` : ''}
+    </section>` : ''}
+
     <section class="box">
       <h2>Collect</h2>
       <p style="margin:0">${o.fulfillment === 'delivery' ? 'Delivery to:<br>' + lines2br(o.address) : esc(s.pickup_label) + (s.pickup_detail ? ' · ' + esc(s.pickup_detail) : '')}</p>
@@ -100,6 +118,16 @@ async function load() {
   $('#copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(link); $('#copy').textContent = 'Link copied ✓'; }
     catch { prompt('Copy this link:', link); }
+  });
+  $('#dfile')?.addEventListener('change', async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const msgEl = $('#dfile-msg');
+    const bad = checkDesignFile(f);
+    if (bad) { msgEl.textContent = bad; e.target.value = ''; return; }
+    msgEl.textContent = 'Uploading…';
+    try { await api.uploadDesign(code, token, f, f.name, 'Added on the order page'); history.replaceState(null, '', link); q.delete('designfail'); load(); }
+    catch (err) { console.error(err); msgEl.textContent = friendlyError(err); }
   });
   $('#proof')?.addEventListener('change', async e => {
     const f = e.target.files[0];
