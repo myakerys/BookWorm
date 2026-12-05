@@ -1,10 +1,10 @@
 // Shared UI: header/footer, formatting, cards, toast, zoom lightbox, design picker.
-import { MODE, loadCatalog, api, myOrders } from './api.js?v=202612051416';
-import { SEED } from './seed.js?v=202612051416';
-import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612051416';
-import { startI18n, lang } from './i18n.js?v=202612051416';
-import { track, rememberRef } from './visit.js?v=202612051416';
-import { startLurker } from './lurker.js?v=202612051416';
+import { MODE, loadCatalog, api, myOrders } from './api.js?v=202612051438';
+import { SEED } from './seed.js?v=202612051438';
+import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612051438';
+import { startI18n, lang } from './i18n.js?v=202612051438';
+import { track, rememberRef } from './visit.js?v=202612051438';
+import { startLurker } from './lurker.js?v=202612051438';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -446,51 +446,117 @@ export function pickDesign(cat, category, current) {
 }
 
 /* ---------------- zoom lightbox ---------------- */
-export function lightbox(images, start = 0, title = '') {
+// Opens with the whole picture on the same coloured background as the product tile (green clip-on, pink magnetic).
+// Mouse: just move over the picture and it magnifies right where the mouse is (no clicking or scrolling).
+// Touch: pinch with two fingers to zoom, drag with one finger to look around, double-tap to zoom in/out;
+// swipe for the next photo when not zoomed in.
+export function lightbox(images, start = 0, title = '', category = '') {
   if (!images.length) return;
-  let i = start, scale = 1, tx = 0, ty = 0, drag = null, moved = false;
+  const Z = 2.4, MAX = 4;                           // hover zoom, and the most a pinch can zoom
+  const hover = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  let i = start, s = 1, tx = 0, ty = 0;              // current zoom and shift of the picture (px, inside the frame)
   const el = document.createElement('div');
   el.className = 'lightbox';
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Close-up');
   el.innerHTML = `
-    <div class="lb-top"><span>${esc(title)} <span class="muted" style="color:#e9c9cf" id="lb-hint">· tap to zoom</span></span>
+    <div class="lb-top"><span>${esc(title)} <span class="muted" style="color:#e9c9cf" id="lb-hint">${hover ? '· point at it to zoom' : '· pinch to zoom'}</span></span>
       <button class="iconbtn" type="button" data-close aria-label="Close close-up">${icon.close}</button></div>
     <div class="lb-stage">
       ${images.length > 1 ? `<button class="iconbtn lb-arrow prev" type="button" aria-label="Previous">${icon.left}</button><button class="iconbtn lb-arrow next" type="button" aria-label="Next">${icon.right}</button>` : ''}
-      <img alt="">
+      <div class="lb-frame${/^(clip|mag)$/.test(category) ? ' cat-' + category : ''}"><img alt="" draggable="false"></div>
     </div>
     <div class="lb-nav">${images.length > 1 ? images.map((src, k) => `<button type="button" data-k="${k}" aria-label="Image ${k + 1}"><img src="${esc(src)}" alt=""></button>`).join('') : ''}</div>`;
-  const img = el.querySelector('.lb-stage img');
-  const stage = el.querySelector('.lb-stage');
-  const apply = () => { img.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`; stage.classList.toggle('zoomed', scale > 1); };
-  const reset = () => { scale = 1; tx = 0; ty = 0; img.style.transformOrigin = '50% 50%'; img.style.transform = ''; stage.classList.remove('zoomed'); };
+  const frame = el.querySelector('.lb-frame');
+  const img = frame.querySelector('img');
+  // The picture fills the frame; zoom = scale s from its top-left corner, then shift by tx/ty.
+  // Shifts are kept so the picture always covers the frame (no empty gaps at the edges).
+  const box = () => frame.getBoundingClientRect();
+  const fit = () => { const r = box(); tx = Math.min(0, Math.max(r.width - r.width * s, tx)); ty = Math.min(0, Math.max(r.height - r.height * s, ty)); };
+  const paint = (smooth = true) => {
+    frame.classList.toggle('panning', !smooth);
+    img.style.transformOrigin = '0 0';
+    img.style.transform = s > 1 ? `translate(${tx}px, ${ty}px) scale(${s})` : '';
+    frame.classList.toggle('zoomed', s > 1);
+  };
+  // zoom to `to`, keeping the spot at screen point (x, y) where it is
+  const zoomAt = (to, x, y, smooth = true) => {
+    const r = box(), px = x - r.left, py = y - r.top;
+    const cx = (px - tx) / s, cy = (py - ty) / s;       // that spot on the unzoomed picture
+    s = Math.max(1, Math.min(MAX, to)); tx = px - cx * s; ty = py - cy * s;
+    if (s === 1) { tx = 0; ty = 0; }
+    fit(); paint(smooth);
+  };
+  const unzoom = () => { s = 1; tx = 0; ty = 0; paint(true); };
   const show = k => {
-    i = (k + images.length) % images.length; reset(); img.src = images[i];
+    i = (k + images.length) % images.length;
+    frame.classList.add('still'); s = 1; tx = 0; ty = 0; paint(true); img.src = images[i];
+    requestAnimationFrame(() => requestAnimationFrame(() => frame.classList.remove('still')));
     el.querySelectorAll('.lb-nav button').forEach((b, n) => b.setAttribute('aria-current', n === i));
   };
-  const zoomAt = (cx, cy) => {
-    const r = img.getBoundingClientRect();
-    if (scale > 1) { reset(); return; }
-    img.style.transformOrigin = '0 0';
-    const ox = cx - r.left, oy = cy - r.top;
-    // keep the tapped point under the finger: origin 0 0, so shift by -offset*(scale-1)
-    scale = 2.6; tx = -ox * (scale - 1); ty = -oy * (scale - 1);
-    apply();
+
+  // mouse: magnifier follows the pointer
+  // (moves the zoom spot itself, so it follows the mouse instantly; only zooming in and out is animated)
+  frame.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    const r = box();
+    img.style.transformOrigin = `${(e.clientX - r.left) / r.width * 100}% ${(e.clientY - r.top) / r.height * 100}%`;
+    img.style.transform = `scale(${Z})`; frame.classList.add('zoomed');
+  });
+  frame.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { img.style.transform = ''; frame.classList.remove('zoomed'); } });
+
+  // touch / pen: pinch, drag, double-tap, swipe
+  const fingers = new Map();
+  let one = null, pinch = null, moved = false, lastTap = null;
+  const dist = ([a, b]) => Math.hypot(a.x - b.x, a.y - b.y);
+  const mid = ([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const startOne = p => { one = { x: p.x, y: p.y, tx, ty, t: Date.now() }; };
+  frame.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse') return;
+    try { frame.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 1) { startOne({ x: e.clientX, y: e.clientY }); moved = false; }
+    if (fingers.size === 2) { const f = [...fingers.values()]; pinch = { d: dist(f), m: mid(f), s, tx, ty }; one = null; moved = true; }
+  });
+  frame.addEventListener('pointermove', e => {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && fingers.size >= 2) {
+      // pinch: zoom by how far the fingers spread, around the point between them (which can also move)
+      const f = [...fingers.values()].slice(0, 2), m = mid(f), r = box();
+      const cx = (pinch.m.x - r.left - pinch.tx) / pinch.s, cy = (pinch.m.y - r.top - pinch.ty) / pinch.s;
+      s = Math.max(1, Math.min(MAX, pinch.s * dist(f) / pinch.d));
+      tx = m.x - r.left - cx * s; ty = m.y - r.top - cy * s;
+      fit(); paint(false);
+    } else if (one) {
+      const dx = e.clientX - one.x, dy = e.clientY - one.y;
+      if (Math.abs(dx) + Math.abs(dy) > 8) moved = true;
+      if (s > 1 && moved) { tx = one.tx + dx; ty = one.ty + dy; fit(); paint(false); }   // look around
+    }
+  });
+  const lift = e => {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.delete(e.pointerId);
+    if (pinch) {
+      if (fingers.size === 1) { pinch = null; startOne([...fingers.values()][0]); }   // carry on dragging with the other finger
+      else if (!fingers.size) pinch = null;
+      if (s < 1.08) unzoom(); else paint(true);
+      return;
+    }
+    if (!one || fingers.size) return;
+    const dx = e.clientX - one.x, quick = Date.now() - one.t < 300; one = null;
+    if (!moved && quick) {
+      // double-tap: zoom in there, or back out
+      const now = Date.now();
+      if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+        lastTap = null; if (s > 1) unzoom(); else zoomAt(2.5, e.clientX, e.clientY);
+      } else lastTap = { t: now, x: e.clientX, y: e.clientY };
+      return;
+    }
+    if (s === 1 && Math.abs(dx) > 50 && images.length > 1) show(i + (dx < 0 ? 1 : -1));   // swipe
+    else paint(true);
   };
-  stage.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; drag = { x: e.clientX, y: e.clientY, tx, ty }; moved = false; stage.setPointerCapture(e.pointerId); });
-  stage.addEventListener('pointermove', e => {
-    if (!drag) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
-    if (scale > 1) { tx = drag.tx + dx; ty = drag.ty + dy; apply(); }
-  });
-  stage.addEventListener('pointerup', e => {
-    if (!drag) return;
-    const dx = e.clientX - drag.x;
-    const wasDrag = moved; drag = null;
-    if (!wasDrag && !e.target.closest('button')) { zoomAt(e.clientX, e.clientY); return; }
-    if (scale === 1 && Math.abs(dx) > 50 && images.length > 1) show(i + (dx < 0 ? 1 : -1));
-  });
+  frame.addEventListener('pointerup', lift);
+  frame.addEventListener('pointercancel', lift);
   const close = () => { el.remove(); document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
   const onKey = e => { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') show(i + 1); if (e.key === 'ArrowLeft') show(i - 1); };
   el.addEventListener('click', e => {

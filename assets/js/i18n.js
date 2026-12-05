@@ -37,7 +37,7 @@ const T = {
   'Tell us the idea, or send your own design.': 'Ceritakan idenya, atau kirim desainmu sendiri.',
   'Sold out': 'Habis', 'Describe it': 'Ceritakan idemu', 'Add to cart': 'Masukkan keranjang', 'your idea': 'idemu',
   'Choose designs': 'Pilih desain', 'Unavailable': 'Tidak tersedia', 'View cart': 'Lihat keranjang',
-  'Close': 'Tutup', '· tap to zoom': '· ketuk untuk zoom', 'Close close-up': 'Tutup', 'Close-up': 'Tampilan dekat',
+  'Close': 'Tutup', '· tap to zoom': '· ketuk untuk zoom', '· point at it to zoom': '· arahkan kursor untuk zoom', '· pinch to zoom': '· cubit untuk zoom', 'Close close-up': 'Tutup', 'Close-up': 'Tampilan dekat',
   'Previous': 'Sebelumnya', 'Next': 'Berikutnya', 'Decrease': 'Kurangi', 'Increase': 'Tambah', 'Quantity': 'Jumlah',
   'in cart': 'di keranjang', 'already in your cart': 'sudah di keranjangmu', 'In your cart': 'Di keranjangmu', 'One less': 'Kurangi satu', 'One more': 'Tambah satu', 'Remove from cart': 'Hapus dari keranjang',
   'Back to the shop': 'Kembali ke toko',

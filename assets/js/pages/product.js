@@ -1,11 +1,11 @@
-import { loadCatalog, myOrders } from '../api.js?v=202612051416';
-import { lang } from '../i18n.js?v=202612051416';
-import { addSingle, singleQty } from '../cart.js?v=202612051416';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051416';
+import { loadCatalog, myOrders } from '../api.js?v=202612051438';
+import { lang } from '../i18n.js?v=202612051438';
+import { addSingle, singleQty } from '../cart.js?v=202612051438';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051438';
 import { $, $$, esc, rp, renderChrome, productCard, lightbox, toast, thumbOf, params, fatal, lines2br, numLabel,
-  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, SIZE } from '../ui.js?v=202612051416';
-import { SEED } from '../seed.js?v=202612051416';
-import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612051416';
+  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, SIZE } from '../ui.js?v=202612051438';
+import { SEED } from '../seed.js?v=202612051438';
+import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612051438';
 
 renderChrome('shop', SEED.settings);
 const page = $('#page');
@@ -117,7 +117,7 @@ const showImg = i => {
   $$('#thumbs button').forEach((b, n) => b.setAttribute('aria-current', n === i));
 };
 $('#thumbs')?.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) showImg(+b.dataset.i); });
-const open = () => d.images.length && lightbox(d.images, current, d.title);
+const open = () => d.images.length && lightbox(d.images, current, d.title, d.category);
 $('#stage').addEventListener('click', open);
 $('#stage').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
 
@@ -214,5 +214,5 @@ window.addEventListener('pageshow', showInCart);
 
 document.addEventListener('click', e => {
   const z = e.target.closest('[data-zoom]');
-  if (z) { const x = idx.design[z.dataset.zoom]; lightbox(x.images, 0, x.title); }
+  if (z) { const x = idx.design[z.dataset.zoom]; lightbox(x.images, 0, x.title, x.category); }
 });
