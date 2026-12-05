@@ -1,9 +1,9 @@
 // Staff dashboard: orders, products, bundles & prices, settings, QR code.
-import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612051157';
-import { CONFIG } from '../config.js?v=202612051157';
-import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612051157';
-import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, lines2br } from '../ui.js?v=202612051157';
-import { dontTrackThisBrowser } from '../visit.js?v=202612051157';
+import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612051202';
+import { CONFIG } from '../config.js?v=202612051202';
+import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612051202';
+import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, lines2br } from '../ui.js?v=202612051202';
+import { dontTrackThisBrowser } from '../visit.js?v=202612051202';
 
 const app = $('#app');
 const STATUSES = ['pending', 'confirmed', 'processing', 'completed', 'cancelled'];
@@ -750,7 +750,10 @@ const loadQr = () => qrLib ||= new Promise((res, rej) => {
 });
 
 function renderQR() {
-  const url = localStorage.getItem('bw_qr_url') || CONFIG.SITE_URL;
+  // Default: the address this staff page is open on (the live site), unless it's a local preview.
+  const here = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? CONFIG.SITE_URL : new URL('./', location.href).href;
+  const saved = localStorage.getItem('bw_qr_url');
+  const url = saved && !/github\.io|localhost|127\.0\.0\.1/.test(saved) ? saved : here;   // old GitHub address: replace it
   $('#view').innerHTML = `
     <div class="qr-wrap" style="padding-top:10px">
       <canvas id="qrc" width="1080" height="1350" aria-label="QR code poster"></canvas>
