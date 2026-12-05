@@ -1,9 +1,9 @@
 // Staff dashboard: orders, products, bundles & prices, settings, QR code.
-import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612051139';
-import { CONFIG } from '../config.js?v=202612051139';
-import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612051139';
-import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, lines2br } from '../ui.js?v=202612051139';
-import { dontTrackThisBrowser } from '../visit.js?v=202612051139';
+import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612051157';
+import { CONFIG } from '../config.js?v=202612051157';
+import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612051157';
+import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, lines2br } from '../ui.js?v=202612051157';
+import { dontTrackThisBrowser } from '../visit.js?v=202612051157';
 
 const app = $('#app');
 const STATUSES = ['pending', 'confirmed', 'processing', 'completed', 'cancelled'];

@@ -17,18 +17,18 @@ To start receiving real orders, do steps 1 to 5 below. They take about 30 minute
 | `checkout.html` | Name, WhatsApp, pick-up or delivery, QRIS/transfer with proof upload, or cash |
 | `order.html` | Order confirmation and tracking page, with the order number and proof upload |
 | `admin.html` | **Staff dashboard** (password protected): orders, products, photos, prices, bundles, settings, QR |
-| `qr/` | QR codes pointing to `https://myakerys.github.io/BookWorm/` (plain + poster) |
+| `qr/` | Old QR codes (pointed to the old GitHub address). Make new ones in the staff page → QR code tab |
 | `supabase/schema.sql` | The database: paste once into Supabase |
 
 ---
 
-## Step 1: Put the website online (GitHub Pages, same address as now)
+## Step 1: Put the website online (GitHub → Cloudflare)
 
-1. Open your repository on GitHub (the one behind `myakerys.github.io/BookWorm`).
+1. Open the BookWorm repository on GitHub.
 2. Click **Add file → Upload files**.
 3. Drag **everything inside this BookWorm folder** into the page. That includes `index.html`, the other `.html` files and the `assets`, `qr` and `supabase` folders.
    The new `index.html` replaces the old one.
-4. Click **Commit changes**. After 1–2 minutes the new shop is live at **https://myakerys.github.io/BookWorm/**.
+4. Click **Commit changes**. Cloudflare rebuilds the site by itself: after 1–2 minutes the new shop is live at **https://bookworm.bookwormera.workers.dev/**.
 
 Your bit.ly link and the QR codes already point there, so nothing else changes.
 
@@ -64,7 +64,7 @@ This creates the products, bundles, orders, payment-proof storage and the securi
    ```
    Repeat for each teammate who should see orders.
 3. Recommended: **Authentication → Sign In / Providers → turn off "Allow new users to sign up"**.
-4. Open `https://myakerys.github.io/BookWorm/admin.html` and sign in. (There's also a small "Staff" link in the footer.)
+4. Open `https://bookworm.bookwormera.workers.dev/admin.html` and sign in. (There's also a small "Staff" link in the footer.)
 
 ## Step 5: Fill in your payment and contact details
 
