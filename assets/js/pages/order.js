@@ -1,8 +1,10 @@
-import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612051020';
-import { orderText } from '../pricing.js?v=202612051020';
-import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, WORM, WORM_HEAD } from '../ui.js?v=202612051020';
-import { SEED } from '../seed.js?v=202612051020';
-import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051020';
+import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612051139';
+import { orderText } from '../pricing.js?v=202612051139';
+import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, WORM, WORM_HEAD } from '../ui.js?v=202612051139';
+import { SEED } from '../seed.js?v=202612051139';
+import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051139';
+import { celebrate } from '../celebrate.js?v=202612051139';
+import { inviteLink, track } from '../visit.js?v=202612051139';
 
 renderChrome('track', SEED.settings);
 const page = $('#page');
@@ -36,6 +38,7 @@ async function load() {
     return;
   }
   const isNew = q.get('new');
+  if (isNew && !sessionStorage.getItem('bw_tracked_' + code)) { track('order'); try { sessionStorage.setItem('bw_tracked_' + code, '1'); } catch { /* ignore */ } }
   const steps = ['pending', 'confirmed', 'processing', 'completed'];
   const stepNames = ['Received', 'Confirmed', 'Making', 'Done'];
   const at = steps.indexOf(o.status);
@@ -61,6 +64,7 @@ async function load() {
     <div class="track" aria-label="Order progress">${stepNames.map((n, i) => `<div class="${i < at ? 'done' : i === at ? 'now' : ''}"><b>${i + 1}</b>${n}</div>`).join('')}</div>`}
 
     <div id="game-slot"></div>
+    <div id="invite-slot"></div>
 
     ${q.get('upfail') ?'<p class="form-error">Your order is saved, but the payment proof didn’t upload. Please try again below.</p>' : ''}
     ${q.get('designfail') ? '<p class="form-error">Your order is saved, but your design file didn’t upload. Please add it again below.</p>' : ''}
@@ -126,7 +130,41 @@ async function load() {
       <span>${n ? `<b>You have ${n} dice roll${n === 1 ? '' : 's'}!</b><small>Play the Bookworm board. Reach square 30 for a free bookmark.</small>`
         : `<b>Your Bookworm board</b><small>${ready ? 'Your free bookmark code is ready.' : `You’re on square ${g.position}. Every bookmark you order adds a roll.`}</small>`}</span>
       <span class="btn sm green">${n ? 'Play' : 'See board'}</span></a>`;
+    inviteCard(g);
+    // 🎉 the first time this order's page opens on this device: "You got N dice rolls!"
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem('bw_cele')) || []; } catch { /* ignore */ }
+    const mine = isNew || myOrders().some(x => x.code === code);   // not when staff open a customer's link
+    if (mine && g.order_rolls > 0 && n > 0 && !seen.includes(code)) {
+      try { localStorage.setItem('bw_cele', JSON.stringify([code, ...seen].slice(0, 30))); } catch { /* ignore */ }
+      celebrate({ rolls: g.order_rolls, href: `game.html?c=${encodeURIComponent(code)}&t=${encodeURIComponent(token)}` });
+    }
   }).catch(() => { /* game not set up: just leave it out */ });
+
+  // Invite a friend: their paid order gives this customer's board one more roll (see supabase/growth.sql).
+  function inviteCard(g) {
+    const slot = $('#invite-slot'); if (!slot) return;
+    const url = inviteLink(code);
+    const shareText = `I ordered bookmarks from Bookworm 📚 Have a look: ${url}`;
+    const done = g.invites_done || 0, waiting = g.invites_waiting || 0;
+    const progress = [done ? `${done} friend${done === 1 ? '' : 's'} joined: +${done} roll${done === 1 ? '' : 's'}` : '',
+      waiting ? `${waiting} friend${waiting === 1 ? '' : 's'} ordered, waiting for payment` : ''].filter(Boolean).join(' · ');
+    slot.innerHTML = `<section class="box invite" id="invite">
+      <h2>🎲 Invite a friend, get a dice roll</h2>
+      <p style="margin:0">Send your link to a friend. When they order through it and pay, you get an extra dice roll on your board.</p>
+      <p class="small muted" style="margin:6px 0 0">One roll for each friend.</p>
+      ${progress ? `<p class="invite-done">${esc(progress)}</p>` : ''}
+      <div class="btnrow" style="margin-top:14px">
+        <a class="btn sm green" href="https://wa.me/?text=${encodeURIComponent(shareText)}" target="_blank" rel="noopener">${icon.wa} Share on WhatsApp</a>
+        ${navigator.share ? '<button class="btn sm alt" type="button" id="inv-share">Share</button>' : ''}
+        <button class="btn sm alt" type="button" id="inv-copy">Copy invite link</button>
+      </div></section>`;
+    if (location.hash === '#invite') slot.scrollIntoView({ block: 'start' });   // came from the game page's link
+    $('#inv-share')?.addEventListener('click', () => navigator.share({ title: 'Bookworm', text: 'I ordered bookmarks from Bookworm 📚 Have a look:', url }).catch(() => { /* closed */ }));
+    $('#inv-copy').addEventListener('click', async e => {
+      try { await navigator.clipboard.writeText(url); e.target.textContent = 'Link copied ✓'; } catch { prompt('Copy this link:', url); }
+    });
+  }
 
   $('#copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(link); $('#copy').textContent = 'Link copied ✓'; }

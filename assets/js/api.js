@@ -2,9 +2,9 @@
 //  • LIVE mode  — config.js has Supabase keys: real database, storage and login.
 //  • PREVIEW mode — no keys yet: everything is kept in this browser only, so the
 //    whole flow can be tried before the database exists. Nothing is sent anywhere.
-import { CONFIG, IS_LIVE } from './config.js?v=202612051020';
-import { SEED } from './seed.js?v=202612051020';
-import { priceCart, orderItems } from './pricing.js?v=202612051020';
+import { CONFIG, IS_LIVE } from './config.js?v=202612051139';
+import { SEED } from './seed.js?v=202612051139';
+import { priceCart, orderItems } from './pricing.js?v=202612051139';
 
 export const MODE = IS_LIVE ? 'live' : 'preview';
 
@@ -114,8 +114,12 @@ const live = {
   // Bookworm board (snakes & ladders): dice are rolled on the server.
   async getGame(code, token) { const c = await sb(); return must(await c.rpc('get_game', { p_code: code, p_token: token })); },
   async rollDice(code, token) { const c = await sb(); return must(await c.rpc('roll_dice', { p_code: code, p_token: token })); },
+  // Invite a friend: links the new order to the order code from the share link.
+  async setOrderRef(code, token, ref) { const c = await sb(); return must(await c.rpc('set_order_ref', { p_code: code, p_token: token, p_ref: ref })); },
+  async track(p) { const c = await sb(); await c.rpc('track', { p }); },
   admin: {
     async prizes() { const c = await sb(); return must(await c.rpc('admin_prizes')); },
+    async stats(days) { const c = await sb(); return must(await c.rpc('admin_stats', { p_days: days })); },
     async redeemPrize(id, redeemed) { const c = await sb(); must(await c.rpc('admin_redeem_prize', { p_id: id, p_redeemed: redeemed })); },
     async session() {
       const c = await sb();
@@ -225,8 +229,11 @@ const preview = {
   },
   async getGame() { throw new Error('GAME_LIVE_ONLY'); },
   async rollDice() { throw new Error('GAME_LIVE_ONLY'); },
+  async setOrderRef() { return false; },
+  async track() { /* no stats in preview */ },
   admin: {
     async prizes() { return []; },
+    async stats() { return { visitors: 0, views: 0, mobile: 0, adders: 0, checkouts: 0, buyers: 0, days: [], items: [], sources: [], invites: 0 }; },
     async redeemPrize() { /* nothing in preview */ },
     async session() { return read('bw_demo_admin', null); },
     async signIn(email) { const u = { email: email || 'preview@bookworm', preview: true }; write('bw_demo_admin', u); return u; },

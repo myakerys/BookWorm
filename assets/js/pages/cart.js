@@ -1,9 +1,9 @@
-import { loadCatalog } from '../api.js?v=202612051020';
-import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile } from '../cart.js?v=202612051020';
-import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612051020';
-import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, WORM_HEAD } from '../ui.js?v=202612051020';
-import { SEED } from '../seed.js?v=202612051020';
-import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051020';
+import { loadCatalog } from '../api.js?v=202612051139';
+import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, pickedLines, setPicked } from '../cart.js?v=202612051139';
+import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612051139';
+import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, WORM_HEAD, paintCountdown } from '../ui.js?v=202612051139';
+import { SEED } from '../seed.js?v=202612051139';
+import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051139';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -15,7 +15,8 @@ const idx = indexCatalog(cat);
 const img = d => (d?.images?.length ? thumbOf(d) : WORM_HEAD);
 
 function draw() {
-  const cart = getCart();
+  let cart = getCart();
+  if (cart.lines.length === 1 && cart.lines[0].off) cart = setPicked(null, true);   // a lone item has no tick box
   if (!cart.lines.length) {
     page.innerHTML = `<div class="empty">
       <img src="${WORM}" alt="">
@@ -24,7 +25,10 @@ function draw() {
       <a class="btn" href="shop.html">Browse bookmarks</a></div>`;
     return;
   }
-  const P = priceCart(cart.lines, cat);
+  const A = priceCart(cart.lines, cat);              // every item, for the list
+  const picked = pickedLines(cart);
+  const P = priceCart(picked, cat);                  // only the ticked items: the summary and checkout
+  const some = picked.length < cart.lines.length, many = cart.lines.length > 1;
   // Suggest a bundle when singles could be paired more cheaply.
   const singles = P.rows.filter(r => r.line.kind === 'single' && !r.problem);
   const nClip = singles.filter(r => r.category.id === 'clip').reduce((a, r) => a + r.qty, 0);
@@ -34,10 +38,12 @@ function draw() {
 
   page.innerHTML = `
     <div class="page-head"><h1 style="font-size:clamp(40px,9vw,64px)">Your <span class="script">cart</span></h1>
-      <p class="lede">${P.count} bookmark${P.count === 1 ? '' : 's'} so far.</p></div>
+      <p class="lede">${A.count} bookmark${A.count === 1 ? '' : 's'} so far.</p></div>
     <div class="cart-layout">
       <div>
-        ${P.rows.map(r => r.line.kind === 'single' ? singleRow(r) : bundleRow(r)).join('')}
+        ${many ? `<label class="pick-all"><input type="checkbox" data-pickall ${picked.length === cart.lines.length ? 'checked' : ''}><span>Select all</span>
+          <small class="muted">Untick what you want to buy later. It stays in your cart.</small></label>` : ''}
+        ${A.rows.map(r => pickBox(r.line, r.line.kind === 'single' ? singleRow(r) : bundleRow(r))).join('')}
         ${hint ? `<a class="save-note patch green" style="text-decoration:none;margin-top:22px" href="bundle.html?id=${esc(hint.id)}">
           <p><b>Tip:</b> a ${esc(hint.name)} bundle would save you ${rp(bundleRegular(hint, idx) - hint.price)} on two of these.</p><span class="btn sm green">Build it</span></a>` : ''}
         <p style="margin-top:22px"><a class="textlink" href="shop.html">← Keep shopping</a></p>
@@ -47,12 +53,23 @@ function draw() {
         <div class="tot"><span>Regular price</span><span>${rp(P.regular)}</span></div>
         ${P.savings ? `<div class="tot save"><span>Bundle savings</span><span>−${rp(P.savings)}</span></div>` : ''}
         <div class="tot big"><span>Total</span><span>${rp(P.total)}</span></div>
-        ${P.ok ? '' : '<p class="form-error" style="margin:14px 0 0">Fix the item marked in red before checking out.</p>'}
+        ${!picked.length ? '<p class="form-error" style="margin:14px 0 0">Tick at least one item to check out.</p>'
+          : P.ok ? '' : '<p class="form-error" style="margin:14px 0 0">Fix the item marked in red before checking out.</p>'}
         ${cat.settings.store_open ? '' : '<p class="form-error" style="margin:14px 0 0">Orders are closed right now.</p>'}
-        <a class="btn block" style="margin-top:18px" href="checkout.html" ${P.ok && cat.settings.store_open ? '' : 'aria-disabled="true" onclick="return false"'}>Checkout</a>
+        ${some && picked.length ? '<p class="small" style="margin:14px 0 0">Only the ticked items are ordered. The rest stay in your cart for later.</p>' : ''}
+        <a class="btn block" style="margin-top:18px" href="checkout.html" ${picked.length && P.ok && cat.settings.store_open ? '' : 'aria-disabled="true" onclick="return false"'}>Checkout</a>
         <p class="small muted" style="margin:12px 0 0;text-align:center">Pay by QRIS/transfer or cash on pick-up.</p>
+        <p class="cd-line" data-countdown hidden></p>
       </aside>
     </div>`;
+  paintCountdown();
+}
+
+// A tick box in front of each item (only when there's more than one: a lone item is always bought).
+function pickBox(l, html) {
+  if (getCart().lines.length < 2) return html;
+  return html.replace('<div class="line">', `<div class="line pickable${l.off ? ' off' : ''}">
+    <label class="pick-box"><input type="checkbox" data-pick="${l.id}" ${l.off ? '' : 'checked'} aria-label="Include in this order"></label>`);
 }
 
 function singleRow(r) {
@@ -130,6 +147,9 @@ page.addEventListener('click', async e => {
   }
 });
 page.addEventListener('change', e => {
+  const pk = e.target.closest('[data-pick]');
+  if (pk) { setPicked(pk.dataset.pick, pk.checked); draw(); page.querySelector(`[data-pick="${pk.dataset.pick}"]`)?.focus(); return; }
+  if (e.target.closest('[data-pickall]')) { setPicked(null, e.target.checked); draw(); page.querySelector('[data-pickall]')?.focus(); return; }
   const input = e.target.closest('[data-line] input');
   if (input) { setQty(input.closest('[data-line]').dataset.line, Math.max(1, Math.min(200, Math.round(+input.value) || 1))); draw(); }
   const note = e.target.closest('[data-note]');

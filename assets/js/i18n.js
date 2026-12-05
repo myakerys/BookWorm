@@ -20,6 +20,7 @@ const T = {
   'Track my order': 'Lacak pesananku', 'Say hi': 'Sapa kami', 'WhatsApp us': 'Chat kami di WhatsApp',
   // settings from the shop (as first set up)
   'Pre-order open 4–7 Dec 2026 · Pick-up 11 Dec at FIB A UB': 'Pre-order dibuka 4–7 Des 2026 · Ambil 11 Des di FIB A UB',
+  'Pre-order open 5–7 Dec 2026 · Pick-up 11 Dec at FIB A UB': 'Pre-order dibuka 5–7 Des 2026 · Ambil 11 Des di FIB A UB',
   'Self pick-up at FIB A UB': 'Ambil sendiri di FIB A UB',
   'Delivery within the UB area': 'Antar di sekitar UB',
   'A small bookmark shop from Malang, made by readers for readers.': 'Toko pembatas buku kecil dari Malang, dibuat oleh pembaca untuk pembaca.',
@@ -160,6 +161,13 @@ const T = {
   'Add another file': 'Tambah file lain', 'Upload design': 'Unggah desain', 'Delivery to:': 'Diantar ke:',
   'Send to Bookworm on WhatsApp': 'Kirim ke Bookworm lewat WhatsApp', 'Copy order link': 'Salin link pesanan',
   'Back to shop': 'Kembali ke toko', 'Link copied ✓': 'Link tersalin ✓',
+  // invite a friend (order page)
+  '🎲 Invite a friend, get a dice roll': '🎲 Ajak teman, dapat lemparan dadu',
+  'Send your link to a friend. When they order through it and pay, you get an extra dice roll on your board.':
+    'Kirim link kamu ke teman. Kalau mereka pesan lewat link ini dan sudah bayar, kamu dapat satu lemparan dadu tambahan.',
+  'One roll for each friend.': 'Satu lemparan untuk setiap teman.',
+  'Invite a friend for an extra roll →': 'Ajak teman, dapat lemparan tambahan →',
+  'Share on WhatsApp': 'Bagikan di WhatsApp', 'Share': 'Bagikan', 'Copy invite link': 'Salin link undangan',
   // Bookworm board (game)
   'Bookworm board — Bookworm': 'Papan Bookworm — Bookworm', 'Open the board from your order page.': 'Buka papannya dari halaman pesananmu.',
   '← Your order': '← Pesananmu', 'One roll for every bookmark you order.': 'Satu lemparan untuk setiap pembatas buku yang kamu pesan.',
@@ -167,14 +175,19 @@ const T = {
   'Start': 'Mulai', 'Free bookmark': 'Pembatas gratis', 'Roll the dice': 'Lempar dadu', 'How to play': 'Cara main',
   'Every bookmark you order gives you one roll.': 'Setiap pembatas buku yang kamu pesan = satu lemparan.',
   'Yellow ladder: climb up!': 'Tangga kuning: naik!', 'Mean Green moves after every roll, always lurking somewhere ahead. Land on his square and he chases you back 8 squares!': 'Mean Green pindah setiap kali kamu lempar dadu, selalu mengintai di depanmu. Kalau kamu mendarat di kotaknya, dia mengejarmu mundur 8 kotak!',
+  'Your orders': 'Pesananmu', 'Track it →': 'Lacak →',
+  'Select all': 'Pilih semua', 'Include in this order': 'Masukkan ke pesanan ini',
+  'Untick what you want to buy later. It stays in your cart.': 'Hapus centang untuk yang mau dibeli nanti. Barangnya tetap di keranjang.',
+  'Tick at least one item to check out.': 'Centang minimal satu barang untuk checkout.',
+  'Only the ticked items are ordered. The rest stay in your cart for later.': 'Hanya barang yang dicentang yang dipesan. Sisanya tetap di keranjang untuk nanti.',
   'Rolling…': 'Melempar…', 'Turn sound off': 'Matikan suara', 'Turn sound on': 'Nyalakan suara',
   'Something green is lurking around…': 'Ada yang hijau berkeliaran di sekitar sini…',
   'Reach square 30 without getting caught to win a free bookmark.': 'Capai kotak 30 tanpa ketangkap untuk menang pembatas buku gratis.',
-  'Just for fun: no prizes, play as much as you like.': 'Cuma buat seru-seruan: tanpa hadiah, main sepuasnya.',
+  'Play for fun: no prizes, roll as much as you like.': 'Main santai: tanpa hadiah, lempar sepuasnya.',
   'Prize board': 'Papan hadiah', 'Play for fun': 'Main santai', 'Finish': 'Finis', 'Unlimited rolls': 'Lemparan tanpa batas',
   'Want a real prize?': 'Mau hadiah beneran?', 'Go to my prize board': 'Ke papan hadiahku',
   'Every bookmark you order gives you one roll on the prize board. Reach square 30 there for a free bookmark.': 'Setiap pembatas buku yang kamu pesan = satu lemparan di papan hadiah. Capai kotak 30 di sana untuk pembatas buku gratis.',
-  'Roll as much as you like. This board is just for fun, so there are no prizes.': 'Lempar sepuasnya. Papan ini cuma buat seru-seruan, jadi tidak ada hadiah.',
+  'Roll as much as you like. This board is just for fun, so there are no prizes.': 'Lempar sepuasnya. Ini papan main santai, jadi tidak ada hadiah.',
   'Want a prize? Every bookmark you order gives you one roll on the prize board.': 'Mau hadiah? Setiap pembatas buku yang kamu pesan = satu lemparan di papan hadiah.',
   'Want to practise? “Play for fun” has unlimited rolls, but no prizes.': 'Mau latihan? “Main santai” punya lemparan tanpa batas, tapi tanpa hadiah.',
   'Reach square 30 to win a free bookmark code.': 'Capai kotak 30 untuk dapat kode pembatas buku gratis.',
@@ -236,6 +249,8 @@ const P = [
   [/^You reached (\d+)!$/, 'Kamu sampai di kotak $1!'],
   [/^Board: your worm is on square (\d+)$/, 'Papan: cacingmu di kotak $1'],
   [/^You have (\d+) dice rolls?!$/, 'Kamu punya $1 lemparan dadu!'],
+  [/^(\d+) friends? joined: \+(\d+) rolls?$/, '$1 teman sudah ikut: +$2 lemparan'],
+  [/^(\d+) friends? ordered, waiting for payment$/, '$1 teman sudah pesan, menunggu pembayaran'],
   [/^Uploading design (\d+) of (\d+)…$/, 'Mengunggah desain $1 dari $2…'],
   [/^Review: (.+)$/, 'Cek: $1'],
   [/^(\d+) × (.+) bundle$/, '$1 × Paket $2'],
@@ -253,6 +268,8 @@ const P = [
   [/^Delivery: (.*)$/, 'Diantar: $1'],
   [/^For (.+)$/, 'Untuk $1'],
   [/^(@\S+) on Instagram$/, '$1 di Instagram'],
+  // pre-order countdown: "Pre-order closes in 2 days 5 hours"
+  [/^Pre-order closes in (.+)$/, (m, t) => 'Pre-order tutup dalam ' + t.replace(/(\d+) days?/, '$1 hari').replace(/(\d+) hours?/, '$1 jam').replace(/(\d+) minutes?/, '$1 menit')],
 ];
 
 /* headings that mix normal and script lettering (matched on their inner HTML) */

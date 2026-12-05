@@ -6,8 +6,7 @@ const P = 'assets/img/products/';
 export const SEED = {
   settings: {
     store_open: true,
-    announcement: 'Pre-order open 4–7 Dec 2026 · Pick-up 11 Dec at FIB A UB',
-    pickup_label: 'Self pick-up at FIB A UB',
+    announcement: 'Pre-order open 5–7 Dec 2026 · Pick-up 11 Dec at FIB A UB',    pickup_label: 'Self pick-up at FIB A UB',
     pickup_detail: '11 Dec 2026',
     delivery_enabled: true,
     delivery_label: 'Delivery within the UB area',

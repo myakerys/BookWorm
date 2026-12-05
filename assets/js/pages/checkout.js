@@ -1,9 +1,10 @@
-import { loadCatalog, api, friendlyError, rememberOrder, MODE, dropCatalogCache } from '../api.js?v=202612051020';
-import { getCart, clearCart } from '../cart.js?v=202612051020';
-import { priceCart } from '../pricing.js?v=202612051020';
-import { $, $$, esc, rp, renderChrome, fatal, sheet, lines2br } from '../ui.js?v=202612051020';
-import { SEED } from '../seed.js?v=202612051020';
-import { cartFiles, getFile, deleteFile, noteWithFile, fileChip } from '../files.js?v=202612051020';
+import { loadCatalog, api, friendlyError, rememberOrder, MODE, dropCatalogCache } from '../api.js?v=202612051139';
+import { getCart, pickedLines, clearPicked } from '../cart.js?v=202612051139';
+import { priceCart } from '../pricing.js?v=202612051139';
+import { $, $$, esc, rp, renderChrome, fatal, sheet, lines2br, paintCountdown } from '../ui.js?v=202612051139';
+import { savedRef, forgetRef } from '../visit.js?v=202612051139';
+import { SEED } from '../seed.js?v=202612051139';
+import { cartFiles, getFile, deleteFile, noteWithFile, fileChip } from '../files.js?v=202612051139';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -12,12 +13,13 @@ try { cat = await loadCatalog({ fresh: true }); } catch { fatal(page, 'We couldn
 const s = cat.settings;
 renderChrome('cart', s);
 
-const cart = getCart();
-const P = priceCart(cart.lines, cat);
-if (!cart.lines.length) { location.replace('cart.html'); throw new Error('empty'); }
+// Only the items ticked in the cart are ordered; the others stay in the cart for later.
+const lines = pickedLines(getCart());
+const P = priceCart(lines, cat);
+if (!lines.length) { location.replace('cart.html'); throw new Error('empty'); }
 if (!P.ok || !s.store_open) { location.replace('cart.html'); throw new Error('cart has problems'); }
 
-const designs = cartFiles(cart.lines, (id, kind) => kind === 'bundle' ? (cat.bundles.find(b => b.id === id)?.name || id) : (cat.designs.find(d => d.id === id)?.title || id));
+const designs = cartFiles(lines,(id, kind) => kind === 'bundle' ? (cat.bundles.find(b => b.id === id)?.name || id) : (cat.designs.find(d => d.id === id)?.title || id));
 const draft = (() => { try { return JSON.parse(sessionStorage.getItem('bw_checkout')) || {}; } catch { return {}; } })();
 let proofFile = null;
 
@@ -81,10 +83,12 @@ page.innerHTML = `
       ${P.savings ? `<div class="tot save"><span>Bundle savings</span><span>−${rp(P.savings)}</span></div>` : ''}
       <div class="tot big"><span>Total</span><span>${rp(P.total)}</span></div>
       <button class="btn block" type="submit" style="margin-top:18px">Review order</button>
+      <p class="cd-line" data-countdown hidden></p>
       ${MODE === 'preview' ? '<p class="small muted" style="margin:10px 0 0;text-align:center">Preview mode: the order is saved on this device only.</p>' : ''}
     </aside>
   </form>`;
 
+paintCountdown();
 const form = $('#form');
 const val = n => form.elements[n]?.value?.trim() || '';
 const radio = n => form.querySelector(`[name=${n}]:checked`)?.value;
@@ -126,7 +130,7 @@ form.addEventListener('submit', e => {
     customer: { name: val('name'), contact: val('contact'), instagram: val('instagram').replace(/^@/, '') },
     fulfillment: radio('fulfillment'), address: radio('fulfillment') === 'delivery' ? val('address') : '',
     payment_method: radio('payment'), notes: val('notes'),
-    lines: cart.lines.map(l => l.kind === 'single'
+    lines: lines.map(l => l.kind === 'single'
       ? { kind: 'single', design: l.design, qty: l.qty, note: noteWithFile(l.note, l.file) }
       : { kind: 'bundle', bundle: l.bundle, sets: l.sets.map(set => set.map(p => ({ design: p.design, note: noteWithFile(p.note, p.file) }))) }),
   };
@@ -155,6 +159,11 @@ form.addEventListener('submit', e => {
       try {
         const res = await api.placeOrder(payload);
         rememberOrder(res);
+        // came from a friend's share link: their board gets a roll once this order is paid
+        const ref = savedRef();
+        if (ref && ref !== res.code) {
+          try { await api.setOrderRef(res.code, res.token, ref); forgetRef(); } catch (e4) { console.warn('invite not linked', e4); }
+        }
         let upfail = false, designfail = false;
         // the customer's own design files go up first: they matter more than the proof, which can be re-sent easily
         for (const [n, x] of designs.entries()) {
@@ -170,7 +179,7 @@ form.addEventListener('submit', e => {
           btn.textContent = 'Uploading proof…';
           try { await api.uploadProof(res.code, res.token, proofFile); } catch { upfail = true; }
         }
-        clearCart();
+        clearPicked(lines.map(l => l.id));   // the unticked items stay in the cart
         try { sessionStorage.removeItem('bw_checkout'); } catch { /* ignore */ }
         location.href = `order.html?c=${encodeURIComponent(res.code)}&t=${encodeURIComponent(res.token)}&new=1${upfail ? '&upfail=1' : ''}${designfail ? '&designfail=1' : ''}`;
       } catch (e2) {

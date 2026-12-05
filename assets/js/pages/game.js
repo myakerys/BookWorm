@@ -2,10 +2,10 @@
 // Prize board (game.html?c=…&t=…): one roll per bookmark ordered; the server rolls the dice and keeps
 //   the board (see supabase/game.sql). Reaching 30 wins a free-bookmark code.
 // Play for fun (game.html, or &mode=fun): anyone can play, unlimited rolls in the browser, no prizes.
-import { api, friendlyError, loadCatalog } from '../api.js?v=202612051020';
-import { $, esc, renderChrome, params, WORM, setGameRolls, myGameLink } from '../ui.js?v=202612051020';
-import { lang } from '../i18n.js?v=202612051020';
-import { SEED } from '../seed.js?v=202612051020';
+import { api, friendlyError, loadCatalog } from '../api.js?v=202612051139';
+import { $, esc, renderChrome, params, WORM, setGameRolls, myGameLink } from '../ui.js?v=202612051139';
+import { lang } from '../i18n.js?v=202612051139';
+import { SEED } from '../seed.js?v=202612051139';
 
 renderChrome('track', SEED.settings);
 loadCatalog().then(c => renderChrome('track', c.settings)).catch(() => {});
@@ -95,10 +95,18 @@ const LINES = {
   empty: { en: ['Out of dice! Order another bookmark to roll again.'], id: ['Dadunya habis! Pesan pembatas buku lagi untuk lempar lagi.'] },
   cancelled: { en: ['This order was cancelled, so it can’t roll dice.'], id: ['Pesanan ini dibatalkan, jadi tidak bisa lempar dadu.'] },
 };
+// A message line remembers which line it was, so it can be shown again in the other language when the visitor switches.
+const pick = (key, v, i) => {
+  const pool = LINES[key][lang() === 'id' ? 'id' : 'en'];
+  const s = new String(pool[i % pool.length].replace(/\{(\w+)\}/g, (_, k) => v[k]));
+  s.key = key; s.v = v; s.i = i;
+  return s;
+};
 const line = (key, v = {}, skip) => {
-  let pool = LINES[key][lang() === 'id' ? 'id' : 'en'];
-  if (skip) { const kept = pool.filter(s => !s.includes(skip)); if (kept.length) pool = kept; }
-  return pool[Math.floor(Math.random() * pool.length)].replace(/\{(\w+)\}/g, (_, k) => v[k]);
+  const pool = LINES[key][lang() === 'id' ? 'id' : 'en'];
+  let ok = pool.map((s, i) => i);
+  if (skip) { const kept = ok.filter(i => !pool[i].includes(skip)); if (kept.length) ok = kept; }
+  return pick(key, v, ok[Math.floor(Math.random() * ok.length)]);
 };
 
 /* ---------- sound: tiny synth, no files. Everything goes through a soft filter and a little room echo ---------- */
@@ -206,7 +214,7 @@ page.innerHTML = `
     <h1 class="game-title">Don’t get caught by <span class="script">something green</span></h1>
     <p class="lede">Something green is lurking around…<br>${mode === 'prize'
       ? 'Reach square 30 without getting caught to win a free bookmark.'
-      : 'Just for fun: no prizes, play as much as you like.'}</p>
+      : 'Play for fun: no prizes, roll as much as you like.'}</p>
   </div>
   <nav class="game-tabs" aria-label="Game mode">
     <a class="gtab${mode === 'prize' ? ' on' : ''}" id="tab-prize" href="${prizeHref || '#want-prize'}"${mode === 'prize' ? ' aria-current="page"' : ''}><span aria-hidden="true">🎁</span><span>Prize board</span></a>
@@ -232,6 +240,7 @@ page.innerHTML = `
       <button class="btn block" type="button" id="roll">Roll the dice</button>
       <p class="game-msg" id="msg" aria-live="polite" data-noi18n></p>
       <div id="prizes"></div>
+      ${mode === 'prize' && !st.order_cancelled ? `<p class="small" style="margin:12px 0 0;text-align:center"><a class="textlink" href="${orderLink}#invite">Invite a friend for an extra roll →</a></p>` : ''}
       <details class="acc" style="margin-top:14px"><summary>How to play</summary>
         <ul class="howto">${mode === 'prize' ? `
           <li>Every bookmark you order gives you one roll.</li>
@@ -274,7 +283,12 @@ const place = (n, slow) => {
   board.setAttribute('aria-label', `Board: your worm is on square ${n}`);
 };
 const face = v => [...dice.children].forEach((i, k) => i.classList.toggle('on', PIPS[v].includes(k)));
-const say = parts => { msgEl.innerHTML = parts.filter(Boolean).map(t => `<span>${esc(t)}</span>`).join(' '); };
+let shown = [];   // the message parts on screen
+const say = parts => { shown = parts.filter(Boolean); msgEl.innerHTML = shown.map(t => `<span>${esc(String(t))}</span>`).join(' '); };
+// the language button: say the same message again in the new language
+const resay = () => say(shown.map(t => (t.key ? pick(t.key, t.v, t.i) : t)));
+document.addEventListener('click', e => { if (e.target.closest('[data-lang]')) setTimeout(resay); });
+addEventListener('storage', e => { if (e.key === 'bw_lang') setTimeout(resay); });
 const soundLabel = () => {
   // English here; the language layer translates it (also when the language is switched later)
   soundBtn.innerHTML = `${soundOn ? '🔊' : '🔇'}<span class="sr">${soundOn ? 'Turn sound off' : 'Turn sound on'}</span>`;
@@ -392,7 +406,7 @@ rollBtn.addEventListener('click', async () => {
   // Mean Green moves after every roll (after a win he waits on the new board)
   if (!res.won && st.worm != null && st.worm !== wormAt) {
     await wait(250);
-    say([...[...msgEl.children].map(s => s.textContent), line('lurk', { w: st.worm })]);
+    say([...shown, line('lurk', { w: st.worm })]);
     await placeWorm(st.worm, true);
   } else if (!res.won) placeWorm(st.worm);
   if (res.won) {
@@ -410,5 +424,5 @@ rollBtn.addEventListener('click', async () => {
   } else pos = res.to;
   busy = false; panel();
   badge();
-  if (!st.rolls_left) { await wait(1200); if (!busy) say([...[...msgEl.children].map(s => s.textContent), line('empty')]); }
+  if (!st.rolls_left) { await wait(1200); if (!busy) say([...shown, line('empty')]); }
 });

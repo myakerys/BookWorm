@@ -1,8 +1,9 @@
 // Shared UI: header/footer, formatting, cards, toast, zoom lightbox, design picker.
-import { MODE, loadCatalog, api, myOrders } from './api.js?v=202612051020';
-import { SEED } from './seed.js?v=202612051020';
-import { cartCount } from './cart.js?v=202612051020';
-import { startI18n, lang } from './i18n.js?v=202612051020';
+import { MODE, loadCatalog, api, myOrders } from './api.js?v=202612051139';
+import { SEED } from './seed.js?v=202612051139';
+import { cartCount } from './cart.js?v=202612051139';
+import { startI18n, lang } from './i18n.js?v=202612051139';
+import { track, rememberRef } from './visit.js?v=202612051139';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -37,7 +38,7 @@ export function renderChrome(active, settings) {
   if (head) {
     head.innerHTML = `
       ${MODE === 'preview' ? '<div class="demo-banner"><b>Preview mode</b> — orders stay on this device until the database is connected (see SETUP.md).</div>' : ''}
-      <div class="announce" id="announce">${esc(s.announcement || '')}</div>
+      <div class="announce" id="announce">${esc(s.announcement || '')}<span class="cd" data-countdown hidden></span></div>
       <header class="site-header">
         <div class="wrap">
           <a class="logo" href="./" aria-label="Bookworm home"><img src="${WORM_HEAD}" alt=""><span>bookworm</span></a>
@@ -60,7 +61,7 @@ export function renderChrome(active, settings) {
             <div class="suggest" id="suggest" role="listbox" aria-label="Suggestions" hidden></div>
           </div>
         </form>
-      </header>`;
+      </header>${orderBar(active)}`;
   }
   const foot = document.getElementById('site-footer');
   if (foot) {
@@ -94,9 +95,13 @@ export function renderChrome(active, settings) {
   }
   updateCartCount();
   paintGameBtn();
+  endsAt = s.store_open !== false && s.preorder_ends ? Date.parse(s.preorder_ends) || null : null;
+  paintCountdown();
   if (!chromeBound) {
     findGame().then(paintGameBtn);
     chromeBound = true;
+    rememberRef();
+    track('view');
     window.addEventListener('cart:change', () => updateCartCount(true));
     document.addEventListener('click', e => {
       if (!e.target.closest('#search-btn')) return;
@@ -126,6 +131,55 @@ export function renderChrome(active, settings) {
     });
   }
   startI18n();
+}
+
+/* ---------------- pre-order countdown (set in the staff page: Shop settings → Pre-order closes) ---------------- */
+// Any element with data-countdown shows a live "Pre-order closes in 1 day 23:59:59", ticking every second,
+// and hides once the time has passed.
+let endsAt = null, clockSkew = 0, ticking = false, synced = false;
+const now = () => Date.now() + clockSkew;
+export function timeLeft(ms, id = lang() === 'id') {
+  const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400);
+  const two = n => String(n).padStart(2, '0');
+  const clock = `${two(Math.floor((s % 86400) / 3600))}:${two(Math.floor((s % 3600) / 60))}:${two(s % 60)}`;
+  return d ? `${d} ${id ? 'hari' : d === 1 ? 'day' : 'days'} ${clock}` : clock;
+}
+export function paintCountdown() {
+  const left = endsAt ? endsAt - now() : 0;
+  const id = lang() === 'id';
+  for (const el of document.querySelectorAll('[data-countdown]')) {
+    el.setAttribute('data-noi18n', '');   // written in the right language here, every second
+    if (left <= 0) { el.hidden = true; continue; }
+    const text = `${id ? 'Pre-order tutup dalam' : 'Pre-order closes in'} ${timeLeft(left, id)}`;
+    if (el.textContent !== text) el.textContent = text;
+    el.classList.toggle('soon', left < 864e5);   // last day: brighter
+    el.hidden = false;
+  }
+  if (endsAt && left > 0 && !ticking) { ticking = true; tick(); }
+  if (endsAt && !synced) { synced = true; syncClock(); }
+}
+// Ticks right after each new second starts, so the seconds change evenly.
+function tick() { setTimeout(() => { paintCountdown(); if (endsAt && endsAt > now()) tick(); else ticking = false; }, 1000 - (now() % 1000) + 15); }
+// A phone with its clock set wrong would show the wrong time left: compare with the website's own server clock.
+function syncClock() {
+  const t0 = Date.now();
+  fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }).then(r => {
+    const server = Date.parse(r.headers.get('date') || '');
+    if (!server) return;
+    const skew = server + 500 - (t0 + Date.now()) / 2;   // the header has whole seconds only: +0.5 s on average
+    if (Math.abs(skew) > 5000) { clockSkew = skew; paintCountdown(); }   // only fix clocks that are clearly off
+  }).catch(() => { /* offline: keep the phone's clock */ });
+}
+
+/* ---------------- phones: "Track order" is hidden in the full header, so a slim bar links to recent orders on this device ---------------- */
+function orderBar(active) {
+  if (active === 'track') return '';   // already on the order (or game) page
+  const recent = myOrders().filter(o => Date.now() - new Date(o.at).getTime() < 60 * 864e5);   // last 60 days
+  if (!recent.length) return '';
+  const one = recent.length === 1 ? recent[0] : null;
+  const href = one ? `order.html?c=${encodeURIComponent(one.code)}&t=${encodeURIComponent(one.token)}` : 'order.html';
+  return `<a class="orderbar" href="${href}">${icon.bag}<span>${one ? 'Your order' : 'Your orders'}</span>
+    <b data-noi18n>${one ? esc(one.code) : `(${recent.length})`}</b><span class="go">Track it →</span></a>`;
 }
 
 /* ---------------- header dice button: everyone can play; buyers go to their prize board, with rolls left ---------------- */

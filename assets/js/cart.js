@@ -3,7 +3,8 @@
 //   { id, kind: 'single', design, qty, note, file? }
 //   { id, kind: 'bundle', bundle, sets: [[{ design, note, file? }, ...], ...] }   (qty = sets.length)
 // file = { id, name, type, size }: the customer's own design, kept in IndexedDB (see files.js).
-import { deleteFile } from './files.js?v=202612051020';
+import { deleteFile } from './files.js?v=202612051139';
+import { track } from './visit.js?v=202612051139';
 const KEY = 'bw_cart_v2';
 
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -30,8 +31,9 @@ export function addSingle(design, qty = 1, note = '', file = null) {
   const c = getCart();
   note = (note || '').trim();
   const same = !file && c.lines.find(l => l.kind === 'single' && l.design === design && (l.note || '') === note && !l.file);
-  if (same) same.qty = Math.min(200, same.qty + qty);
+  if (same) { same.qty = Math.min(200, same.qty + qty); delete same.off; }   // adding more ticks it again
   else c.lines.push({ id: uid(), kind: 'single', design, qty: Math.min(200, qty), note, ...(file ? { file } : {}) });
+  track('add', design);
   return save(c);
 }
 
@@ -80,8 +82,9 @@ export function putBundle(bundle, sets, lineId) {
   const clean = sets.map(s => s.map(p => ({ design: p.design, note: (p.note || '').trim(), ...(p.file ? { file: p.file } : {}) })));
   const target = lineId ? c.lines.find(l => l.id === lineId) : c.lines.find(l => l.kind === 'bundle' && l.bundle === bundle);
   if (target && lineId) target.sets = clean;
-  else if (target) target.sets.push(...clean);
+  else if (target) { target.sets.push(...clean); delete target.off; }
   else c.lines.push({ id: uid(), kind: 'bundle', bundle, sets: clean });
+  if (!lineId) track('add', bundle);
   return save(c);
 }
 
@@ -92,7 +95,22 @@ export function removeSet(id, index) {
   return save(c);
 }
 
+// Ticking items: checkout takes only the ticked lines; unticked ones (off: true) wait in the cart for later.
+export const pickedLines = (c = getCart()) => c.lines.filter(l => !l.off);
+export function setPicked(id, on) {
+  const c = getCart();
+  for (const l of c.lines) if (id == null || l.id === id) { if (on) delete l.off; else l.off = true; }
+  return save(c);
+}
+
 export function clearCart() { return save({ lines: [] }); }
+// After an order: remove what was bought, keep the rest (ticked again, ready for next time).
+export function clearPicked(boughtIds) {
+  const c = getCart();
+  c.lines = c.lines.filter(l => !boughtIds.includes(l.id));
+  for (const l of c.lines) delete l.off;
+  return save(c);
+}
 
 // Keep tabs in sync.
 window.addEventListener('storage', e => { if (e.key === KEY) window.dispatchEvent(new CustomEvent('cart:change')); });

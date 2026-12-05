@@ -1,8 +1,9 @@
 // Staff dashboard: orders, products, bundles & prices, settings, QR code.
-import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612051020';
-import { CONFIG } from '../config.js?v=202612051020';
-import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612051020';
-import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, lines2br } from '../ui.js?v=202612051020';
+import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612051139';
+import { CONFIG } from '../config.js?v=202612051139';
+import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612051139';
+import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, lines2br } from '../ui.js?v=202612051139';
+import { dontTrackThisBrowser } from '../visit.js?v=202612051139';
 
 const app = $('#app');
 const STATUSES = ['pending', 'confirmed', 'processing', 'completed', 'cancelled'];
@@ -19,6 +20,7 @@ start();
 async function start() {
   try { user = await A.session(); } catch (e) { console.error(e); user = null; }
   if (!user || user.notAdmin) return login(user?.notAdmin ? `${user.email} is not an admin. Ask the owner to add you (SETUP.md, step 4).` : '');
+  dontTrackThisBrowser();   // staff visits to the shop don't count in Stats
   try {
     cat = await loadCatalog({ fresh: true }); idx = indexCatalog(cat);
   } catch (e) { app.innerHTML = `<p class="form-error wrap">${esc(friendlyError(e))}</p>`; return; }
@@ -69,7 +71,7 @@ function shell() {
     ${MODE === 'preview' ? '<div class="demo-banner"><b>Preview mode</b> — you’re seeing orders placed in this browser only.</div>' : ''}
     <div class="wrap">
       <nav class="a-tabs" role="tablist">
-        ${[['orders', 'Orders'], ['rewards', 'Rewards'], ['products', 'Products'], ['bundles', 'Bundles & prices'], ['settings', 'Shop settings'], ['qr', 'QR code']]
+        ${[['orders', 'Orders'], ['pickup', 'Pick-up list'], ['rewards', 'Rewards'], ['stats', 'Stats'], ['products', 'Products'], ['bundles', 'Bundles & prices'], ['settings', 'Shop settings'], ['qr', 'QR code']]
           .map(([id, n]) => `<button role="tab" type="button" data-tab="${id}" aria-selected="${tab === id}">${n}${id === 'orders' ? '<span class="dot" id="newdot" hidden></span>' : ''}</button>`).join('')}
       </nav>
       <div id="view"></div>
@@ -81,13 +83,29 @@ function shell() {
 
 async function refreshOrders() {
   try { orders = await A.listOrders(); } catch (e) { console.error(e); toast('Could not load orders: ' + esc(friendlyError(e))); }
-  const fresh = orders.filter(o => !seen.has(o.code) && o.status === 'pending').length;
-  const dot = $('#newdot'); if (dot) { dot.hidden = !fresh; dot.textContent = fresh; }
+  paintAttention();
   if (tab === 'orders') renderOrders();
+  if (tab === 'pickup') renderPickup();
+}
+
+// What needs the staff: new orders not opened yet, payment proofs to check, transfers still unpaid after a day.
+function attention() {
+  const live = orders.filter(o => o.status !== 'cancelled');
+  return {
+    fresh: live.filter(o => !seen.has(o.code) && o.status === 'pending').length,
+    proofs: live.filter(o => o.payment_status === 'proof_submitted').length,
+    late: live.filter(o => o.payment_method === 'transfer' && ['unpaid', 'rejected'].includes(o.payment_status) && o.status !== 'completed'
+      && Date.now() - new Date(o.created_at).getTime() > 864e5).length,
+  };
+}
+function paintAttention() {
+  const a = attention(), n = a.fresh + a.proofs;
+  const dot = $('#newdot'); if (dot) { dot.hidden = !n; dot.textContent = n; }
+  document.title = (n ? `(${n}) ` : '') + 'Staff — Bookworm';
 }
 
 function render() {
-  ({ orders: renderOrders, rewards: renderRewards, products: renderProducts, bundles: renderBundles, settings: renderSettings, qr: renderQR })[tab]();
+  ({ orders: renderOrders, pickup: renderPickup, rewards: renderRewards, stats: renderStats, products: renderProducts, bundles: renderBundles, settings: renderSettings, qr: renderQR })[tab]();
 }
 
 /* =================== REWARDS (Bookworm board prizes) =================== */
@@ -126,6 +144,129 @@ async function renderRewards() {
   draw();
 }
 
+/* =================== PICK-UP LIST (for pick-up day: tick people off as they collect) =================== */
+let pq = '', pkHide = false;
+const shortItems = o => o.items.map(it => it.kind === 'single'
+  ? `${it.qty}× ${it.name} (${it.category_name})${it.note ? ` [${it.note}]` : ''}`
+  : `${it.qty}× ${it.name}: ${it.sets.map(s => s.map(p => p.design).join(' + ')).join('; ')}`).join(' · ');
+const bookmarksIn = o => o.items.reduce((a, it) => a + (it.kind === 'single' ? it.qty : it.sets.reduce((n, s) => n + s.length, 0)), 0);
+function renderPickup() {
+  const v = $('#view'); if (!v) return;
+  const all = orders.filter(o => o.status !== 'cancelled').sort((x, y) => x.customer_name.localeCompare(y.customer_name, 'id'));
+  const q = pq.trim().toLowerCase();
+  const shown = all.filter(o => (!pkHide || o.status !== 'completed') && (!q || [o.code, o.customer_name, o.contact, o.instagram].join(' ').toLowerCase().includes(q)));
+  const done = all.filter(o => o.status === 'completed').length;
+  const payNote = o => o.payment_status === 'paid' ? pill('pay-paid', 'Paid')
+    : o.payment_method === 'cod' ? pill('pay-unpaid', `Collect ${rp(o.total)} cash`)
+    : o.payment_status === 'proof_submitted' ? pill('pay-proof_submitted', 'Proof to check') : pill('pay-rejected', `Not paid · ${rp(o.total)}`);
+  const row = o => `
+    <label class="pkrow ${o.status === 'completed' ? 'done' : ''}">
+      <input type="checkbox" data-collect="${o.id}" ${o.status === 'completed' ? 'checked' : ''} aria-label="${esc(o.customer_name)} collected">
+      <span class="pk-main"><b>${esc(o.customer_name)}</b> <span class="c">${esc(o.code)}</span> <span class="small muted">· ${esc(o.contact)}</span>
+        <small>${esc(shortItems(o))}</small>
+        ${o.fulfillment === 'delivery' ? `<small>🛵 ${esc(o.address)}</small>` : ''}</span>
+      <span class="pk-pay">${payNote(o)}<small class="muted">${bookmarksIn(o)} bookmark${bookmarksIn(o) === 1 ? '' : 's'}</small></span>
+    </label>`;
+  const group = (title, list) => list.length ? `<h3 class="pk-h">${title} <span class="muted">(${list.length})</span></h3><div class="pklist">${list.map(row).join('')}</div>` : '';
+  v.innerHTML = `
+    <div class="sec-head pk-tools" style="margin:10px 0 14px"><div><h2 style="font-size:28px">Pick-up list</h2>
+      <p>Everyone with an order, A to Z. Tick a name when they collect: the order is marked <b>Completed</b>.<br>Untick if it was a mistake.</p></div>
+      <button class="btn sm alt" type="button" id="pkprint">Print</button></div>
+    <div class="stats pk-tools" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stat patch"><span>To collect</span><b>${all.length - done}</b></div>
+      <div class="stat patch green"><span>Collected</span><b>${done}</b></div>
+      <div class="stat patch clay"><span>Cash to collect</span><b>${rp(all.filter(o => o.status !== 'completed' && o.payment_method === 'cod' && o.payment_status !== 'paid').reduce((a, o) => a + o.total, 0))}</b></div>
+    </div>
+    <div class="filters pk-tools" style="grid-template-columns:1fr auto">
+      <input class="search" type="search" id="pq" placeholder="Search name, code or phone…" value="${esc(pq)}" aria-label="Search the pick-up list">
+      <label class="toggle"><input type="checkbox" id="pkhide" ${pkHide ? 'checked' : ''}> Hide collected</label>
+    </div>
+    ${group('Pick-up', shown.filter(o => o.fulfillment !== 'delivery'))}
+    ${group('Delivery', shown.filter(o => o.fulfillment === 'delivery'))}
+    ${shown.length ? '' : `<div class="empty"><img src="${WORM}" alt="" style="width:140px"><p>${all.length ? 'Nobody matches that search.' : 'No orders yet.'}</p></div>`}`;
+  $('#pq').addEventListener('input', e => { pq = e.target.value; const p = e.target.selectionStart; renderPickup(); const n = $('#pq'); n.focus(); n.setSelectionRange(p, p); });
+  $('#pkhide').addEventListener('change', e => { pkHide = e.target.checked; renderPickup(); });
+  $('#pkprint').addEventListener('click', () => print());
+  if (!v.pkBound) { v.pkBound = true; v.addEventListener('change', onCollect); }   // #view stays, so bind once
+}
+async function onCollect(e) {
+  {
+    const box = e.target.closest('[data-collect]'); if (!box) return;
+    const o = orders.find(x => x.id === +box.dataset.collect); if (!o) return;
+    let patch;
+    if (box.checked) {
+      if (o.payment_method === 'cod' && o.payment_status !== 'paid') {
+        if (!confirm(`${o.customer_name} (${o.code}) collected and paid ${rp(o.total)} in cash?`)) { box.checked = false; return; }
+        patch = { status: 'completed', payment_status: 'paid' };
+      } else if (o.payment_status !== 'paid') {
+        if (!confirm(`${o.code} isn’t marked as paid yet. Mark it collected anyway?`)) { box.checked = false; return; }
+        patch = { status: 'completed' };
+      } else patch = { status: 'completed' };
+    } else patch = { status: 'processing' };
+    box.disabled = true;
+    try { Object.assign(o, await A.updateOrder(o.id, patch)); renderPickup(); toast(box.checked ? `${esc(o.code)} collected ✓` : `${esc(o.code)} back to Making`); }
+    catch (err) { console.error(err); toast('Not saved: ' + esc(friendlyError(err))); box.checked = !box.checked; box.disabled = false; }
+  }
+}
+
+/* =================== STATS (visits, from supabase/growth.sql) =================== */
+let statDays = 7;
+const SOURCE_NAMES = { direct: 'Direct / WhatsApp chat', invite: 'Invite links', instagram: 'Instagram', whatsapp: 'WhatsApp', google: 'Google',
+  facebook: 'Facebook', 'x / twitter': 'X / Twitter', tiktok: 'TikTok', linktree: 'Linktree', bing: 'Bing', line: 'LINE' };
+async function renderStats() {
+  const v = $('#view'); if (!v) return;
+  v.innerHTML = '<div class="spinner" role="status" aria-label="Loading"></div>';
+  let st;
+  try { st = await A.stats(statDays); } catch (e) { console.error(e); v.innerHTML = `<p class="form-error">Could not load stats: ${esc(friendlyError(e))}<br>Has supabase/growth.sql been run?</p>`; return; }
+  if (tab !== 'stats') return;
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  // every day in the range, including days with no visitors
+  const byDay = Object.fromEntries(st.days.map(d => [d.day, d.visitors]));
+  const days = [];
+  for (let i = statDays - 1; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 864e5);
+    const key = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });   // yyyy-mm-dd in Indonesian time
+    days.push({ key, label: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' }), n: byDay[key] || 0 });
+  }
+  const maxDay = Math.max(1, ...days.map(d => d.n));
+  const steps = [['Visited the shop', st.visitors], ['Added to cart', st.adders], ['Reached checkout', st.checkouts], ['Ordered', st.buyers]];
+  const nameOf = id => cat.designs.find(d => d.id === id)?.title || (cat.bundles.find(b => b.id === id) ? cat.bundles.find(b => b.id === id).name + ' bundle' : id);
+  const picOf = id => { const d = cat.designs.find(x => x.id === id); return d ? thumbOf(d) : WORM_HEAD; };
+  const maxItem = Math.max(1, ...st.items.map(x => x.views));
+  const maxSrc = Math.max(1, ...st.sources.map(x => x.visitors));
+  const bar = (n, max, label) => `<span class="hbar" title="${esc(label)}"><i style="width:${Math.max(n ? 2 : 0, (n / max) * 100)}%"></i></span>`;
+  v.innerHTML = `
+    <div class="sec-head" style="margin:10px 0 14px"><div><h2 style="font-size:28px">Stats</h2>
+      <p>Visits to the shop. No names or numbers are kept: each phone or laptop just counts as one visitor.<br>Your own visits on this browser aren’t counted.</p></div>
+      <div class="seg" role="group" aria-label="Time range">${[[7, '7 days'], [30, '30 days'], [90, '90 days']].map(([d, l]) => `<button type="button" data-days="${d}" aria-pressed="${statDays === d}">${l}</button>`).join('')}</div></div>
+    <div class="stats">
+      <div class="stat patch pink"><span>Visitors</span><b>${st.visitors}</b></div>
+      <div class="stat patch"><span>Pages viewed</span><b>${st.views}</b></div>
+      <div class="stat patch green"><span>On phones</span><b>${pct(st.mobile, st.visitors)}%</b></div>
+      <div class="stat patch clay"><span>Orders from invite links</span><b>${st.invites}</b></div>
+    </div>
+    <div class="panel-box"><h3>Visitors per day</h3>
+      <div class="vbars" role="img" aria-label="Visitors per day">${days.map(d => `<span class="vb" title="${esc(d.label)}: ${d.n} visitor${d.n === 1 ? '' : 's'}"><i style="height:${(d.n / maxDay) * 100}%"></i><em>${d.n || ''}</em></span>`).join('')}</div>
+      <div class="vlabels" aria-hidden="true"><span>${esc(days[0].label)}</span><span>${esc(days[days.length - 1].label)}</span></div>
+      <details class="acc" style="margin-top:10px"><summary>As a table</summary><table class="stable"><tr><th>Day</th><th>Visitors</th></tr>${days.map(d => `<tr><td>${esc(d.label)}</td><td>${d.n}</td></tr>`).join('')}</table></details>
+    </div>
+    <div class="panel-box"><h3>From visit to order</h3>
+      <p class="small muted" style="margin:-6px 0 12px">How many visitors got to each step.</p>
+      <div class="hrows">${steps.map(([label, n]) => `<div class="hrow"><span>${label}</span>${bar(n, Math.max(1, st.visitors), `${label}: ${n}`)}<b>${n}${label !== 'Visited the shop' ? ` <small class="muted">(${pct(n, st.visitors)}%)</small>` : ''}</b></div>`).join('')}</div>
+    </div>
+    <div class="sgrid">
+      <div class="panel-box"><h3>Most viewed designs</h3>
+        ${st.items.length ? `<div class="hrows">${st.items.map(x => `<div class="hrow item"><span><img src="${esc(picOf(x.item))}" alt="">${esc(nameOf(x.item))}</span>${bar(x.views, maxItem, `${x.views} views, added to cart ${x.adds} times`)}<b>${x.views} <small class="muted">· ${x.adds} 🛒</small></b></div>`).join('')}</div>
+          <p class="small muted" style="margin:10px 0 0">Views · 🛒 times added to cart</p>` : '<p class="muted">No design views yet.</p>'}
+      </div>
+      <div class="panel-box"><h3>Where visitors came from</h3>
+        ${st.sources.length ? `<div class="hrows">${st.sources.map(x => `<div class="hrow"><span>${esc(SOURCE_NAMES[x.source] || x.source)}</span>${bar(x.visitors, maxSrc, `${x.visitors} visitors`)}<b>${x.visitors}</b></div>`).join('')}</div>
+          <p class="small muted" style="margin:10px 0 0">Links opened inside WhatsApp chats usually show up as Direct.</p>` : '<p class="muted">No visits yet.</p>'}
+      </div>
+    </div>`;
+  v.querySelector('.seg').addEventListener('click', e => { const b = e.target.closest('[data-days]'); if (b) { statDays = +b.dataset.days; renderStats(); } });
+}
+
 /* =================== ORDERS =================== */
 function renderOrders() {
   const v = $('#view'); if (!v) return;
@@ -137,7 +278,14 @@ function renderOrders() {
   const today = new Date().toDateString();
   const paid = orders.filter(o => o.payment_status === 'paid' && o.status !== 'cancelled').reduce((a, o) => a + o.total, 0);
   const open = orders.filter(o => !['completed', 'cancelled'].includes(o.status)).reduce((a, o) => a + o.total, 0);
+  const a = attention();
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   v.innerHTML = `
+    ${a.fresh || a.proofs || a.late ? `<div class="attn" role="status"><b>Needs you:</b>
+      ${a.proofs ? `<button type="button" data-attn="proof">🧾 ${plural(a.proofs, 'payment proof')} to check</button>` : ''}
+      ${a.fresh ? `<button type="button" data-attn="new">🆕 ${plural(a.fresh, 'new order')} not opened yet</button>` : ''}
+      ${a.late ? `<button type="button" data-attn="late">⏰ ${plural(a.late, 'transfer')} not paid after a day</button>` : ''}
+    </div>` : '<div class="attn ok" role="status">✓ All caught up: no proofs to check and no new orders.</div>'}
     <div class="stats">
       <div class="stat patch pink"><span>Pending</span><b>${orders.filter(o => o.status === 'pending').length}</b></div>
       <div class="stat patch"><span>Proofs to check</span><b>${orders.filter(o => o.payment_status === 'proof_submitted').length}</b></div>
@@ -163,6 +311,15 @@ function renderOrders() {
   $('#fs').addEventListener('change', e => { f.status = e.target.value; renderOrders(); });
   $('#fp').addEventListener('change', e => { f.pay = e.target.value; renderOrders(); });
   $('#csv').addEventListener('click', () => exportCsv(list));
+  v.querySelector('.attn')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-attn]'); if (!b) return;
+    f.q = '';
+    if (b.dataset.attn === 'proof') { f.status = 'all'; f.pay = 'proof_submitted'; }
+    if (b.dataset.attn === 'new') { f.status = 'pending'; f.pay = 'all'; }
+    if (b.dataset.attn === 'late') { f.status = 'open'; f.pay = 'unpaid'; }
+    renderOrders();
+    $('.olist')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   $('.olist').addEventListener('click', e => { const r = e.target.closest('[data-o]'); if (r) openOrder(r.dataset.o); });
 }
 
@@ -177,10 +334,14 @@ function openOrder(code) {
   const o = orders.find(x => x.code === code);
   if (!o) return;
   seen.add(code); localStorage.setItem('bw_admin_seen', JSON.stringify([...seen].slice(-2000)));
-  const msgToCustomer = `Hi ${o.customer_name}! This is Bookworm about your order ${o.code} (${rp(o.total)}).`;
+  paintAttention();
+  // the customer's own order page (same site as this dashboard, so it follows a custom domain too)
+  const orderUrl = new URL(`order.html?c=${encodeURIComponent(o.code)}&t=${encodeURIComponent(o.token)}`, location.href).href;
+  const msgToCustomer = customerMessages(o, orderUrl)[0].text;
   sheet(`${o.code} · ${when(o.created_at)}`, `
     <div class="detail">
-      <div class="btnrow">${pill('st-' + o.status, o.status)} ${pill('pay-' + o.payment_status, PAY[o.payment_status])} ${pill('', o.payment_method === 'cod' ? 'Cash on pick-up/delivery' : 'QRIS / transfer')}</div>
+      <div class="btnrow">${pill('st-' + o.status, o.status)} ${pill('pay-' + o.payment_status, PAY[o.payment_status])} ${pill('', o.payment_method === 'cod' ? 'Cash on pick-up/delivery' : 'QRIS / transfer')}
+        ${o.ref_code ? pill('', `💌 Invited by ${o.ref_code}`) : ''}</div>
       <div class="grid2">
         <div><h4>Customer</h4><div class="card2">
           <b>${esc(o.customer_name)}</b><br>${esc(o.contact)}${o.instagram ? `<br>@${esc(o.instagram)}` : ''}
@@ -190,6 +351,10 @@ function openOrder(code) {
         <div><h4>Collect</h4><div class="card2">${o.fulfillment === 'delivery' ? '<b>Delivery</b><br>' + lines2br(o.address) : '<b>Self pick-up</b><br>' + esc(cat.settings.pickup_label)}
           ${o.notes ? `<p style="margin:10px 0 0"><b>Notes:</b> ${lines2br(o.notes)}</p>` : ''}</div></div>
       </div>
+      <h4>Message the customer <span class="msg-lang" role="group" aria-label="Message language">
+        <button type="button" data-mlang="id" aria-pressed="${msgLang() === 'id'}">ID</button><button type="button" data-mlang="en" aria-pressed="${msgLang() === 'en'}">EN</button></span></h4>
+      <div class="card2"><div class="btnrow" id="msgs">${msgButtons(o, orderUrl)}</div>
+        <p class="small muted" style="margin:10px 0 0">Opens WhatsApp with the message already written. You can change it before sending. The green one fits this order right now.</p></div>
       <h4>Items</h4>
       <div class="card2"><div class="mini-items">${itemsHtml(o)}</div>
         <div class="tot"><span>Regular</span><span>${rp(o.regular_total)}</span></div>
@@ -218,7 +383,9 @@ function openOrder(code) {
         <label class="field" style="margin:14px 0 0"><span>Private note <em>(only staff see this)</em></span><textarea id="anote" maxlength="1000">${esc(o.admin_note || '')}</textarea></label>
         <div class="btnrow" style="margin-top:8px"><button class="btn sm" type="button" id="savenote">Save note</button><span class="saved" id="saved" hidden>Saved ✓</span></div>
       </div>
-      <div class="btnrow" style="margin-top:16px"><button class="btn sm alt" type="button" id="copysum">Copy order summary</button></div>
+      <div class="btnrow" style="margin-top:16px"><button class="btn sm alt" type="button" id="copylink">Copy order link</button>
+        <a class="btn sm alt" href="${esc(orderUrl)}" target="_blank" rel="noopener">Open order page</a>
+        <button class="btn sm alt" type="button" id="copysum">Copy order summary</button></div>
     </div>`, async (body, close) => {
     if (o.proof_path) {
       try {
@@ -247,6 +414,13 @@ function openOrder(code) {
       catch (e) { toast('Not saved: ' + esc(friendlyError(e))); }
     };
     body.addEventListener('click', e => {
+      const ml = e.target.closest('[data-mlang]');
+      if (ml) {
+        try { localStorage.setItem(MSG_LANG, ml.dataset.mlang); } catch { /* ignore */ }
+        $$('[data-mlang]', body).forEach(x => x.setAttribute('aria-pressed', x === ml));
+        body.querySelector('#msgs').innerHTML = msgButtons(o, orderUrl);
+        return;
+      }
       const p = e.target.closest('[data-pay]'); if (p) save({ payment_status: p.dataset.pay });
       const s = e.target.closest('[data-st]'); if (s) save({ status: s.dataset.st });
     });
@@ -259,12 +433,68 @@ function openOrder(code) {
       }
       catch (e) { toast('Not saved: ' + esc(friendlyError(e))); }
     });
+    body.querySelector('#copylink').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(orderUrl); toast('Order link copied'); } catch { prompt('Copy:', orderUrl); }
+    });
     body.querySelector('#copysum').addEventListener('click', async () => {
       const t = orderText(o, rp);
       try { await navigator.clipboard.writeText(t); toast('Summary copied'); } catch { prompt('Copy:', t); }
     });
   });
   if (tab === 'orders') renderOrders();
+}
+
+/* Ready-made WhatsApp messages, one for each stage of an order (Indonesian or English). */
+const MSG_LANG = 'bw_admin_msglang';
+const msgLang = () => { try { return localStorage.getItem(MSG_LANG) === 'en' ? 'en' : 'id'; } catch { return 'id'; } };
+function customerMessages(o, orderUrl) {
+  const s = cat.settings, id = msgLang() === 'id';
+  const name = o.customer_name.trim().split(/\s+/)[0];
+  const ID_MONTHS = { May: 'Mei', Aug: 'Agu', Oct: 'Okt', Dec: 'Des' };
+  const place = [String(s.pickup_label || '').replace(/^self pick-up at /i, ''), s.pickup_detail].filter(Boolean).join(', ')
+    .replace(/\b(May|Aug|Oct|Dec)\b/g, m => (id ? ID_MONTHS[m] : m));
+  const cash = o.payment_method === 'cod' && o.payment_status !== 'paid';
+  const page = `\n\n${id ? 'Halaman pesananmu' : 'Your order page'}: ${orderUrl}`;
+  const ig = s.instagram ? ` @${s.instagram}` : '';
+  const ready = o.fulfillment === 'delivery'
+    ? (id ? `Halo ${name}! Pesanan Bookworm ${o.code} sudah siap 🎉 Akan kami antar ke: ${o.address}. Kapan waktu yang pas buat kamu?`
+          : `Hi ${name}! Your Bookworm order ${o.code} is ready 🎉 We'll bring it to: ${o.address}. What time works for you?`)
+    : (id ? `Halo ${name}! Pesanan Bookworm ${o.code} sudah siap 🎉 Bisa diambil di ${place}. Tinggal tunjukkan kode pesananmu ya.`
+          : `Hi ${name}! Your Bookworm order ${o.code} is ready 🎉 You can pick it up at ${place}. Just show your order code.`);
+  const cashLine = cash ? (id ? ` Jangan lupa bawa uang tunai ${rp(o.total)} ya.` : ` Please bring ${rp(o.total)} in cash.`) : '';
+  return [
+    ['hello', id ? 'Sapa' : 'Hello', id ? `Halo ${name}! Ini Bookworm, soal pesanan ${o.code} (${rp(o.total)}).` : `Hi ${name}! This is Bookworm about your order ${o.code} (${rp(o.total)}).`],
+    ['remind', id ? 'Ingatkan bayar' : 'Payment reminder', id
+      ? `Halo ${name}! Mau mengingatkan pesanan Bookworm ${o.code} ya. Totalnya ${rp(o.total)}. Bisa bayar lewat QRIS atau transfer, lalu upload bukti bayarnya di halaman pesananmu.`
+      : `Hi ${name}! Just a friendly reminder about your Bookworm order ${o.code}. The total is ${rp(o.total)}. You can pay by QRIS or transfer, then upload the proof on your order page.`],
+    ['paid', id ? 'Pembayaran diterima' : 'Payment received', id
+      ? `Halo ${name}! Pembayaran ${rp(o.total)} untuk pesanan ${o.code} sudah kami terima. Terima kasih! 💛 Nanti kami kabari kalau sudah siap.`
+      : `Hi ${name}! We've received your payment of ${rp(o.total)} for order ${o.code}. Thank you! 💛 We'll let you know when it's ready.`],
+    ['proof', id ? 'Bukti bayar belum jelas' : 'Proof not clear', id
+      ? `Halo ${name}! Bukti bayar untuk pesanan ${o.code} belum bisa kami konfirmasi. Boleh dicek lagi dan upload ulang di halaman pesananmu? Terima kasih!`
+      : `Hi ${name}! We couldn't confirm the payment proof for order ${o.code}. Could you check it and upload it again on your order page? Thank you!`],
+    ['making', id ? 'Sedang dibuat' : 'Being made', id
+      ? `Halo ${name}! Pembatas buku untuk pesanan ${o.code} sedang kami buat ✂️ Nanti kami kabari kalau sudah siap.`
+      : `Hi ${name}! Your bookmarks for order ${o.code} are being made now ✂️ We'll let you know when they're ready.`],
+    ['ready', id ? (o.fulfillment === 'delivery' ? 'Siap diantar' : 'Siap diambil') : 'Ready', ready + cashLine],
+    ['thanks', id ? 'Terima kasih' : 'Thank you', id
+      ? `Halo ${name}! Terima kasih sudah pesan di Bookworm 💛 Semoga suka sama pembatas bukunya. Kami senang banget kalau kamu kirim foto pembatas bukunya di bukumu! Tag kami di Instagram${ig} ya.`
+      : `Hi ${name}! Thank you for ordering from Bookworm 💛 We hope you love your bookmarks. We'd love to see a photo of them in your book! Tag us on Instagram${ig}.`],
+  ].map(([key, label, text]) => ({ key, label, text: text + page }));
+}
+// Which message fits the order right now (shown in green).
+function suggestedMessage(o) {
+  if (o.status === 'cancelled') return '';
+  if (o.payment_status === 'rejected') return 'proof';
+  if (o.status === 'completed') return 'thanks';
+  if (o.status === 'processing') return 'making';
+  if (o.payment_status === 'paid') return 'paid';
+  if (o.payment_method === 'transfer' && o.payment_status === 'unpaid') return 'remind';
+  return 'hello';
+}
+function msgButtons(o, orderUrl) {
+  const pick = suggestedMessage(o);
+  return customerMessages(o, orderUrl).map(m => `<a class="btn sm ${m.key === pick ? 'green' : 'alt'}" href="${esc(waLink(o.contact, m.text))}" target="_blank" rel="noopener" title="${esc(m.text)}">${m.key === pick ? icon.wa + ' ' : ''}${esc(m.label)}</a>`).join('');
 }
 
 function exportCsv(list) {
@@ -456,6 +686,8 @@ function editBundle(b) {
 }
 
 /* =================== SETTINGS =================== */
+// ISO time → the "2026-12-07T23:59" a datetime-local box wants, in this computer's time zone
+const localInput = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 function renderSettings() {
   const s = cat.settings;
   $('#view').innerHTML = `
@@ -463,6 +695,10 @@ function renderSettings() {
       <div class="panel-box"><h3>Orders</h3>
         <label class="toggle" style="font-size:16px"><input type="checkbox" name="store_open" ${s.store_open ? 'checked' : ''}> Taking orders (untick to close the shop)</label>
         <label class="field" style="margin-top:14px"><span>Top banner text</span><input type="text" name="announcement" maxlength="140" value="${esc(s.announcement)}"></label>
+        <label class="field" style="margin-top:14px"><span>Pre-order closes <em>(shows a live “Pre-order closes in 1 day 23:59:59” on the site, in Indonesian time if this computer is set to it; leave empty for no countdown)</em></span>
+          <span style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="datetime-local" name="preorder_ends" value="${esc(localInput(s.preorder_ends))}" style="max-width:260px">
+          <button class="link" type="button" id="cdclear">Clear</button></span></label>
+        <p class="small muted" style="margin:6px 0 0">The countdown only shows. When the time comes, untick “Taking orders” yourself to close the shop.</p>
       </div>
       <div class="panel-box"><h3>Pick-up & delivery</h3>
         <div class="row2"><label class="field"><span>Pick-up place</span><input type="text" name="pickup_label" maxlength="80" value="${esc(s.pickup_label)}"></label>
@@ -492,8 +728,11 @@ function renderSettings() {
     const patch = { store_open: !!fd.get('store_open'), delivery_enabled: !!fd.get('delivery_enabled') };
     for (const k of ['announcement', 'pickup_label', 'pickup_detail', 'delivery_label', 'bank_info', 'whatsapp', 'instagram', 'about']) patch[k] = fd.get(k).trim();
     patch.instagram = patch.instagram.replace(/^@/, '');
+    const ends = fd.get('preorder_ends');
+    patch.preorder_ends = ends ? new Date(ends).toISOString() : null;   // the input is in this computer's time zone
     try { await saveS(patch); $('#ssaved').hidden = false; } catch (err) { toast('Not saved: ' + esc(friendlyError(err))); }
   });
+  $('#cdclear').addEventListener('click', () => { fm.elements.preorder_ends.value = ''; });
   $('#qrisup').addEventListener('change', async e => {
     const file = e.target.files[0]; if (!file) return;
     try { const url = await A.uploadImage(file, 'settings'); await saveS({ qris_url: url }); renderSettings(); toast('QRIS updated ✓'); }
