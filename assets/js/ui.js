@@ -1,9 +1,9 @@
 // Shared UI: header/footer, formatting, cards, toast, zoom lightbox, design picker.
-import { MODE, loadCatalog, api, myOrders } from './api.js?v=202612051308';
-import { SEED } from './seed.js?v=202612051308';
-import { cartCount } from './cart.js?v=202612051308';
-import { startI18n, lang } from './i18n.js?v=202612051308';
-import { track, rememberRef } from './visit.js?v=202612051308';
+import { MODE, loadCatalog, api, myOrders } from './api.js?v=202612051319';
+import { SEED } from './seed.js?v=202612051319';
+import { cartCount } from './cart.js?v=202612051319';
+import { startI18n, lang } from './i18n.js?v=202612051319';
+import { track, rememberRef } from './visit.js?v=202612051319';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -12,7 +12,13 @@ export const rp = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
 export const lines2br = s => esc(s).replace(/\n/g, '<br>');
 export const params = () => new URLSearchParams(location.search);
 export const WORM = 'assets/img/brand/worm-full.png?v=2';   // v=2: lines on the glasses cleaned off
-export const WORM_HEAD = 'assets/img/brand/worm-head.png';
+export const WORM_HEAD = 'assets/img/brand/worm-head.png';   // cut-out: only for the logo and corners
+// Whole heads from the game (nothing cut off): pictures for custom designs and small thumbnails.
+export const IDEA_HEAD = 'assets/img/game/pink-head.png';
+const IDEA_GREEN = 'assets/img/game/green-head.png';
+// Pink and green worm peeking at "your idea" (the custom-design tile).
+export const ideaArt = (label = 'your idea', big = false) =>
+  `<div class="custom-tile${big ? ' big' : ''}"><span class="duo" aria-hidden="true"><img class="h-pink" src="${IDEA_HEAD}" alt=""><img class="h-green" src="${IDEA_GREEN}" alt=""></span><span class="lbl">${label}</span></div>`;
 export const SIZE = '12 cm × 3 cm';   // same for clip-on and magnetic
 
 export const icon = {
@@ -301,7 +307,7 @@ async function sugShow(q) {
   box.innerHTML = found.length
     ? found.slice(0, 6).map((d, i) => `
         <a class="sug" role="option" id="sug-${i}" aria-selected="false" href="product.html?id=${encodeURIComponent(d.id)}">
-          <img src="${esc(d.images?.length ? thumbOf(d) : WORM_HEAD)}" alt="" loading="lazy">
+          <img src="${esc(d.images?.length ? thumbOf(d) : IDEA_HEAD)}" alt="" loading="lazy">
           <span><b>${esc(d.title)}</b><small>${d.author ? esc(d.author) + ' · ' : ''}${esc(catName(cat, d.category))}${d.available ? '' : ' · Sold out'}</small></span>
         </a>`).join('') +
       `<a class="sug all" role="option" id="sug-all" aria-selected="false" href="shop.html?q=${encodeURIComponent(q.trim())}">See all results for “${esc(q.trim())}”</a>`
@@ -311,7 +317,7 @@ async function sugShow(q) {
 }
 
 /* ---------------- product helpers ---------------- */
-export const thumbOf = d => d.thumb || d.images?.[0] || WORM_HEAD;
+export const thumbOf = d => d.thumb || d.images?.[0] || IDEA_HEAD;
 export const catName = (cat, id) => cat.categories.find(c => c.id === id)?.name || id;
 export const priceOf = (cat, d) => cat.categories.find(c => c.id === d.category)?.price || 0;
 export const numLabel = d => (d.number ? 'No. ' + String(d.number).padStart(2, '0') : '');
@@ -319,7 +325,7 @@ export const numLabel = d => (d.number ? 'No. ' + String(d.number).padStart(2, '
 export function productCard(d, cat, { add = true } = {}) {
   const price = priceOf(cat, d);
   const img = d.is_custom && !d.images?.length
-    ? `<div class="custom-tile"><img src="${WORM_HEAD}" alt=""><span>your idea</span></div>`
+    ? ideaArt()
     : `<img src="${esc(thumbOf(d))}" alt="${esc(d.title)} ${esc(catName(cat, d.category))} bookmark" loading="lazy">`;
   return `
     <article class="card cat-${esc(d.category)}">
@@ -391,7 +397,7 @@ export function pickDesign(cat, category, current) {
     const opts = cat.designs.filter(d => d.category === category);
     const html = `<div class="pick-grid">${opts.map(d => `
       <button type="button" data-id="${esc(d.id)}" aria-pressed="${d.id === current}" ${d.available ? '' : 'disabled'}>
-        <span class="im">${d.is_custom && !d.images?.length ? `<img src="${WORM_HEAD}" alt="" style="max-height:70px">` : `<img src="${esc(thumbOf(d))}" alt="" loading="lazy">`}</span>
+        <span class="im">${d.is_custom && !d.images?.length ? `<img src="${IDEA_HEAD}" alt="" style="max-height:70px">` : `<img src="${esc(thumbOf(d))}" alt="" loading="lazy">`}</span>
         <span>${esc(d.title)}${d.available ? '' : ' (sold out)'}</span>
       </button>`).join('')}</div>`;
     const close = sheet(`Choose a ${catName(cat, category).toLowerCase()} design`, html, body => {

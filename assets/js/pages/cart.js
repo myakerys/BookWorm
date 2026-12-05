@@ -1,9 +1,9 @@
-import { loadCatalog } from '../api.js?v=202612051308';
-import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, pickedLines, setPicked } from '../cart.js?v=202612051308';
-import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612051308';
-import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, WORM_HEAD, paintCountdown } from '../ui.js?v=202612051308';
-import { SEED } from '../seed.js?v=202612051308';
-import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051308';
+import { loadCatalog } from '../api.js?v=202612051319';
+import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, pickedLines, setPicked } from '../cart.js?v=202612051319';
+import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612051319';
+import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, IDEA_HEAD, paintCountdown } from '../ui.js?v=202612051319';
+import { SEED } from '../seed.js?v=202612051319';
+import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051319';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -12,7 +12,7 @@ try { cat = await loadCatalog(); } catch { fatal(page, 'We couldn’t load your 
 renderChrome('cart', cat.settings);
 const idx = indexCatalog(cat);
 
-const img = d => (d?.images?.length ? thumbOf(d) : WORM_HEAD);
+const img = d => (d?.images?.length ? thumbOf(d) : IDEA_HEAD);
 
 function draw() {
   let cart = getCart();

@@ -1,10 +1,10 @@
-import { loadCatalog } from '../api.js?v=202612051308';
-import { addSingle } from '../cart.js?v=202612051308';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051308';
+import { loadCatalog } from '../api.js?v=202612051319';
+import { addSingle } from '../cart.js?v=202612051319';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051319';
 import { $, $$, esc, rp, renderChrome, productCard, lightbox, toast, thumbOf, params, fatal, lines2br, numLabel,
-  stepperHtml, bindStepper, WORM_HEAD, icon, SIZE } from '../ui.js?v=202612051308';
-import { SEED } from '../seed.js?v=202612051308';
-import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612051308';
+  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, SIZE } from '../ui.js?v=202612051319';
+import { SEED } from '../seed.js?v=202612051319';
+import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612051319';
 
 renderChrome('shop', SEED.settings);
 const page = $('#page');
@@ -36,7 +36,7 @@ page.innerHTML = `
       <div class="gallery">
         <div class="stage cat-${esc(c.id)} tile" id="stage" role="button" tabindex="0" aria-label="Open close-up">
           ${d.number ? `<span class="no">${numLabel(d)}</span>` : ''}
-          ${d.images.length ? `<img id="main-img" src="${esc(d.images[0])}" alt="${esc(d.title)} ${esc(c.name)} bookmark">` : `<div class="custom-tile"><img src="${WORM_HEAD}" alt="" style="width:50%;margin:auto"><span style="font-size:40px">your idea here</span></div>`}
+          ${d.images.length ? `<img id="main-img" src="${esc(d.images[0])}" alt="${esc(d.title)} ${esc(c.name)} bookmark">` : ideaArt('your idea here', true)}
           ${d.images.length ? `<span class="hint">${icon.zoom.replace('<svg', '<svg width="16" height="16"')} Tap to zoom</span>` : ''}
         </div>
         ${d.images.length > 1 ? `<div class="thumbs" id="thumbs">${d.images.map((src, i) => `
@@ -155,7 +155,7 @@ $('#add').addEventListener('click', async () => {
   const qty = step ? step.get() : 1;
   addSingle(d.id, qty, note, file);
   if (d.is_custom) { $('#note').value = ''; picked = null; $('#dfile').value = ''; $('#dfile-name').textContent = 'PNG, JPG or PDF · max 15 MB'; }
-  toast(`<b>${qty} × ${esc(d.title)}</b> added · ${rp(c.price * qty)}`, { img: d.images.length ? thumbOf(d) : WORM_HEAD, action: { href: 'cart.html', label: 'View cart' } });
+  toast(`<b>${qty} × ${esc(d.title)}</b> added · ${rp(c.price * qty)}`, { img: d.images.length ? thumbOf(d) : IDEA_HEAD, action: { href: 'cart.html', label: 'View cart' } });
 });
 
 document.addEventListener('click', e => {

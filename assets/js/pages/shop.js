@@ -1,8 +1,8 @@
-import { loadCatalog } from '../api.js?v=202612051308';
-import { addSingle } from '../cart.js?v=202612051308';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051308';
-import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, params, fatal, WORM, searchDesigns } from '../ui.js?v=202612051308';
-import { SEED } from '../seed.js?v=202612051308';
+import { loadCatalog } from '../api.js?v=202612051319';
+import { addSingle } from '../cart.js?v=202612051319';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051319';
+import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, params, fatal, WORM, searchDesigns } from '../ui.js?v=202612051319';
+import { SEED } from '../seed.js?v=202612051319';
 
 let filter = params().get('c') || 'all';
 let query = (params().get('q') || '').trim();

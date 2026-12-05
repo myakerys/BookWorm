@@ -267,9 +267,16 @@ h3 { font-size: 21px; letter-spacing: -0.02em; }
 .badge.soldout { position: absolute; bottom: 14px; left: 14px; z-index: 2; }
 .badge.save { background: var(--sage-deep); }
 .badge.green { background: var(--sage-deep); }
-.custom-tile { text-align: center; }
-.custom-tile img { width: 64%; margin: 0 auto 6px; position: static; }
-.custom-tile span { font-family: var(--script); font-size: 26px; color: var(--rose-deep); }
+/* Custom design tile: the pink and green worms from the game peek at "your idea" */
+.custom-tile { text-align: center; width: 100%; }
+.custom-tile .duo { display: flex; justify-content: center; align-items: flex-end; margin: 0 auto 4px; width: 82%; }
+.custom-tile .duo img { position: static; height: auto; filter: drop-shadow(2px 3px 0 rgba(74,29,36,.16)); }
+/* Green is the big one, like in the game; pink sits in front, smaller */
+.custom-tile .h-pink { width: 37%; transform: rotate(-9deg); margin-right: -8%; position: relative; z-index: 1; }
+.custom-tile .h-green { width: 55%; transform: scaleX(-1) rotate(-7deg); margin-bottom: -3%; }   /* flipped: both look at the words */
+.custom-tile .lbl { display: block; font-family: var(--script); font-size: 26px; color: var(--rose-deep); }
+.custom-tile.big .duo { width: 64%; }
+.custom-tile.big .lbl { font-size: 40px; }
 
 /* filter chips */
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 24px; }

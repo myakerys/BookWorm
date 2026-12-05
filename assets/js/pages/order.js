@@ -1,10 +1,10 @@
-import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612051308';
-import { orderText } from '../pricing.js?v=202612051308';
-import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, WORM_HEAD } from '../ui.js?v=202612051308';
-import { SEED } from '../seed.js?v=202612051308';
-import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051308';
-import { celebrate } from '../celebrate.js?v=202612051308';
-import { inviteLink, track } from '../visit.js?v=202612051308';
+import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612051319';
+import { orderText } from '../pricing.js?v=202612051319';
+import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD } from '../ui.js?v=202612051319';
+import { SEED } from '../seed.js?v=202612051319';
+import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051319';
+import { celebrate } from '../celebrate.js?v=202612051319';
+import { inviteLink, track } from '../visit.js?v=202612051319';
 
 renderChrome('track', SEED.settings);
 const page = $('#page');
@@ -25,7 +25,7 @@ function listMine() {
       <p class="lede">${list.length ? 'Orders placed on this device.' : 'No orders on this device yet.<br>Use the link from your order page or WhatsApp.'}</p></div>
     <div style="padding-bottom:64px">
       ${list.map(o => `<a class="line" style="text-decoration:none;grid-template-columns:54px 1fr" href="order.html?c=${encodeURIComponent(o.code)}&t=${encodeURIComponent(o.token)}">
-        <span class="thumb tile cat-mag" style="width:54px;height:54px"><img src="${WORM_HEAD}" alt=""></span>
+        <span class="thumb tile cat-mag" style="width:54px;height:54px"><img src="${IDEA_HEAD}" alt=""></span>
         <span><h3>${esc(o.code)}</h3><span class="sub">${new Date(o.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} · ${rp(o.total)}</span></span></a>`).join('')}
       ${list.length ? '' : '<a class="btn" href="shop.html">Start shopping</a>'}
     </div>`;
@@ -175,7 +175,7 @@ async function load() {
     const items = o.items.map(it => `${it.qty} × ${esc(it.name)}${it.kind === 'bundle' ? ' bundle' : ''}`).join('<br>');
     sheet(o.fulfillment === 'delivery' ? 'Show this when we meet' : 'Show this at pick-up', `
       <div class="pickcard">
-        <img src="${WORM_HEAD}" alt="">
+        <img src="${IDEA_HEAD}" alt="">
         <p class="pc-k">Your order code</p>
         <div class="pc-code">${esc(o.code)}</div>
         <div class="pc-name">${esc(o.customer_name)}</div>

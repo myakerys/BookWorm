@@ -1,9 +1,9 @@
-import { loadCatalog } from '../api.js?v=202612051308';
-import { getCart, putBundle } from '../cart.js?v=202612051308';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051308';
-import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, WORM_HEAD, catName } from '../ui.js?v=202612051308';
-import { SEED } from '../seed.js?v=202612051308';
-import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051308';
+import { loadCatalog } from '../api.js?v=202612051319';
+import { getCart, putBundle } from '../cart.js?v=202612051319';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051319';
+import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, IDEA_HEAD, catName } from '../ui.js?v=202612051319';
+import { SEED } from '../seed.js?v=202612051319';
+import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051319';
 
 renderChrome('bundles', SEED.settings);
 const page = $('#page');
@@ -58,7 +58,7 @@ function slotHtml(si, k) {
   const label = catName(cat, b.slots[k]);
   return `<div class="bslot-wrap">
     <button type="button" class="bslot ${d ? 'filled' : ''}" data-s="${si}" data-k="${k}" aria-label="${esc(label)} for bundle ${si + 1}: ${d ? esc(d.title) + ', tap to change' : 'choose a design'}">
-      ${d ? `<img src="${esc(d.images.length ? thumbOf(d) : WORM_HEAD)}" alt="">` : `<span class="ph tile cat-${esc(b.slots[k])}">+</span>`}
+      ${d ? `<img src="${esc(d.images.length ? thumbOf(d) : IDEA_HEAD)}" alt="">` : `<span class="ph tile cat-${esc(b.slots[k])}">+</span>`}
       <span><small>${esc(label)}</small><b>${d ? esc(d.title) : 'Choose design'}</b></span>
     </button>
     ${d?.is_custom ? `
@@ -147,7 +147,7 @@ $('#go').addEventListener('click', () => {
     <div class="sets" style="margin:0 0 16px">${sets.map((s, si) => `
       <div class="set"><span class="k">${si + 1}</span><span class="picks">${s.map(p => {
         const d = idx.design[p.design];
-        return `<span class="pick"><img src="${esc(d.images.length ? thumbOf(d) : WORM_HEAD)}" alt="">${esc(d.title)}${p.file ? ` <em class="muted">${esc(fileChip(p.file))}</em>` : ''}${p.note ? ` <em class="muted">(“${esc(p.note)}”)</em>` : ''}</span>`;
+        return `<span class="pick"><img src="${esc(d.images.length ? thumbOf(d) : IDEA_HEAD)}" alt="">${esc(d.title)}${p.file ? ` <em class="muted">${esc(fileChip(p.file))}</em>` : ''}${p.note ? ` <em class="muted">(“${esc(p.note)}”)</em>` : ''}</span>`;
       }).join('<span class="muted">+</span>')}</span></div>`).join('')}</div>
     <div class="tot"><span>Regular price</span><span>${rp(reg * n)}</span></div>
     <div class="tot save"><span>Bundle savings</span><span>−${rp((reg - b.price) * n)}</span></div>

@@ -1,9 +1,9 @@
 // Staff dashboard: orders, products, bundles & prices, settings, QR code.
-import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612051308';
-import { CONFIG } from '../config.js?v=202612051308';
-import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612051308';
-import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, lines2br } from '../ui.js?v=202612051308';
-import { dontTrackThisBrowser } from '../visit.js?v=202612051308';
+import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612051319';
+import { CONFIG } from '../config.js?v=202612051319';
+import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612051319';
+import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612051319';
+import { dontTrackThisBrowser } from '../visit.js?v=202612051319';
 
 const app = $('#app');
 const STATUSES = ['pending', 'confirmed', 'processing', 'completed', 'cancelled'];
@@ -520,7 +520,7 @@ function renderProducts() {
       <h3 style="margin:18px 0 10px">${esc(c.name)} <span class="muted" style="font-size:15px">${rp(c.price)} each — change prices in “Bundles & prices”</span></h3>
       <div class="plist">${cat.designs.filter(d => d.category === c.id).map(d => `
         <div class="prow">
-          <img src="${esc(d.images?.length ? thumbOf(d) : WORM_HEAD)}" alt="">
+          <img src="${esc(d.images?.length ? thumbOf(d) : IDEA_HEAD)}" alt="">
           <div><b>${esc(d.title)}</b><div class="sub">${d.number ? 'No. ' + d.number + ' · ' : ''}${esc(d.author || (d.is_custom ? 'Custom' : ''))} · ${(d.images || []).length} photo(s)</div></div>
           <div class="acts"><label class="toggle"><input type="checkbox" data-avail="${esc(d.id)}" ${d.available ? 'checked' : ''}> On sale</label>
             <button class="btn sm alt" type="button" data-edit="${esc(d.id)}">Edit</button></div>
