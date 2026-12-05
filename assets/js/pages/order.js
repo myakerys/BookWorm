@@ -1,8 +1,8 @@
-import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js';
-import { orderText } from '../pricing.js';
-import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, WORM, WORM_HEAD } from '../ui.js';
-import { SEED } from '../seed.js';
-import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js';
+import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612051020';
+import { orderText } from '../pricing.js?v=202612051020';
+import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, WORM, WORM_HEAD } from '../ui.js?v=202612051020';
+import { SEED } from '../seed.js?v=202612051020';
+import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051020';
 
 renderChrome('track', SEED.settings);
 const page = $('#page');

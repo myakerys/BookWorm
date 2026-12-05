@@ -1,10 +1,10 @@
-import { loadCatalog } from '../api.js';
-import { addSingle } from '../cart.js';
-import { indexCatalog, bundleRegular } from '../pricing.js';
+import { loadCatalog } from '../api.js?v=202612051020';
+import { addSingle } from '../cart.js?v=202612051020';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051020';
 import { $, $$, esc, rp, renderChrome, productCard, lightbox, toast, thumbOf, params, fatal, lines2br, numLabel,
-  stepperHtml, bindStepper, WORM_HEAD, icon, SIZE } from '../ui.js';
-import { SEED } from '../seed.js';
-import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js';
+  stepperHtml, bindStepper, WORM_HEAD, icon, SIZE } from '../ui.js?v=202612051020';
+import { SEED } from '../seed.js?v=202612051020';
+import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612051020';
 
 renderChrome('shop', SEED.settings);
 const page = $('#page');

@@ -1,8 +1,8 @@
 // Shared UI: header/footer, formatting, cards, toast, zoom lightbox, design picker.
-import { MODE, loadCatalog, api, myOrders } from './api.js';
-import { SEED } from './seed.js';
-import { cartCount } from './cart.js';
-import { startI18n, lang } from './i18n.js';
+import { MODE, loadCatalog, api, myOrders } from './api.js?v=202612051020';
+import { SEED } from './seed.js?v=202612051020';
+import { cartCount } from './cart.js?v=202612051020';
+import { startI18n, lang } from './i18n.js?v=202612051020';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];

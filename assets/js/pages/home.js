@@ -1,8 +1,8 @@
-import { loadCatalog } from '../api.js';
-import { addSingle } from '../cart.js';
-import { indexCatalog, bundleRegular } from '../pricing.js';
-import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, lines2br } from '../ui.js';
-import { SEED } from '../seed.js';
+import { loadCatalog } from '../api.js?v=202612051020';
+import { addSingle } from '../cart.js?v=202612051020';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051020';
+import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, lines2br } from '../ui.js?v=202612051020';
+import { SEED } from '../seed.js?v=202612051020';
 
 renderChrome('home', SEED.settings);
 drawBoard();

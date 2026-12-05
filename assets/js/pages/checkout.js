@@ -1,9 +1,9 @@
-import { loadCatalog, api, friendlyError, rememberOrder, MODE, dropCatalogCache } from '../api.js';
-import { getCart, clearCart } from '../cart.js';
-import { priceCart } from '../pricing.js';
-import { $, $$, esc, rp, renderChrome, fatal, sheet, lines2br } from '../ui.js';
-import { SEED } from '../seed.js';
-import { cartFiles, getFile, deleteFile, noteWithFile, fileChip } from '../files.js';
+import { loadCatalog, api, friendlyError, rememberOrder, MODE, dropCatalogCache } from '../api.js?v=202612051020';
+import { getCart, clearCart } from '../cart.js?v=202612051020';
+import { priceCart } from '../pricing.js?v=202612051020';
+import { $, $$, esc, rp, renderChrome, fatal, sheet, lines2br } from '../ui.js?v=202612051020';
+import { SEED } from '../seed.js?v=202612051020';
+import { cartFiles, getFile, deleteFile, noteWithFile, fileChip } from '../files.js?v=202612051020';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
