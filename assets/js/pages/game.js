@@ -2,10 +2,10 @@
 // Prize board (game.html?c=…&t=…): one roll per bookmark ordered; the server rolls the dice and keeps
 //   the board (see supabase/game.sql). Reaching 30 wins a free-bookmark code.
 // Play for fun (game.html, or &mode=fun): anyone can play, unlimited rolls in the browser, no prizes.
-import { api, friendlyError, loadCatalog } from '../api.js?v=202612051319';
-import { $, esc, renderChrome, params, WORM, setGameRolls, myGameLink } from '../ui.js?v=202612051319';
-import { lang } from '../i18n.js?v=202612051319';
-import { SEED } from '../seed.js?v=202612051319';
+import { api, friendlyError, loadCatalog } from '../api.js?v=202612051416';
+import { $, esc, renderChrome, params, WORM, setGameRolls, myGameLink } from '../ui.js?v=202612051416';
+import { lang } from '../i18n.js?v=202612051416';
+import { SEED } from '../seed.js?v=202612051416';
 
 renderChrome('track', SEED.settings);
 loadCatalog().then(c => renderChrome('track', c.settings)).catch(() => {});
@@ -18,7 +18,7 @@ const orderLink = `order.html?${orderQs}`;
 const funHref = orderQs ? `game.html?${orderQs}&mode=fun` : 'game.html';
 let prizeHref = orderQs ? `game.html?${orderQs}` : null;   // found later from this phone's orders, if any
 const IMG = 'assets/img/game/';
-const PINK = IMG + 'pink-head.png?v=4', GREEN = IMG + 'green-head.png?v=3', MOLEHILL = IMG + 'molehill.png';
+const PINK = IMG + 'pink-head.webp', GREEN = IMG + 'green-head.webp', MOLEHILL = IMG + 'molehill.webp';
 // The just-for-fun board copies the prize board's rules. Keep these the same as supabase/game.sql
 // (game_jump, game_worm, game_step).
 const BOARD = { 2: 13, 6: 17, 19: 28 };   // ladders

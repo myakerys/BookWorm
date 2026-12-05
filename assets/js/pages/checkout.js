@@ -1,10 +1,10 @@
-import { loadCatalog, api, friendlyError, rememberOrder, MODE, dropCatalogCache } from '../api.js?v=202612051319';
-import { getCart, pickedLines, clearPicked } from '../cart.js?v=202612051319';
-import { priceCart } from '../pricing.js?v=202612051319';
-import { $, $$, esc, rp, renderChrome, fatal, sheet, lines2br, paintCountdown } from '../ui.js?v=202612051319';
-import { savedRef, forgetRef } from '../visit.js?v=202612051319';
-import { SEED } from '../seed.js?v=202612051319';
-import { cartFiles, getFile, deleteFile, noteWithFile, fileChip } from '../files.js?v=202612051319';
+import { loadCatalog, api, friendlyError, rememberOrder, MODE, dropCatalogCache } from '../api.js?v=202612051416';
+import { getCart, pickedLines, clearPicked } from '../cart.js?v=202612051416';
+import { priceCart } from '../pricing.js?v=202612051416';
+import { $, $$, esc, rp, renderChrome, fatal, sheet, lines2br, paintCountdown } from '../ui.js?v=202612051416';
+import { savedRef, forgetRef } from '../visit.js?v=202612051416';
+import { SEED } from '../seed.js?v=202612051416';
+import { cartFiles, getFile, deleteFile, noteWithFile, fileChip } from '../files.js?v=202612051416';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -38,7 +38,7 @@ page.innerHTML = `
       <section class="box">
         <h2><span class="n">1</span>Your details</h2>
         <label class="field" id="f-name"><span>Full name</span><input type="text" name="name" autocomplete="name" maxlength="80" required value="${esc(draft.name || '')}"><span class="err" hidden>Please enter your name.</span></label>
-        <label class="field" id="f-contact"><span>WhatsApp number <em>— we’ll confirm here</em></span><input type="tel" name="contact" autocomplete="tel" inputmode="tel" placeholder="08xx xxxx xxxx" maxlength="20" required value="${esc(draft.contact || '')}"><span class="err" hidden>Please enter a valid WhatsApp number.</span></label>
+        <label class="field" id="f-contact"><span>WhatsApp number <em>(we’ll confirm here)</em></span><input type="tel" name="contact" autocomplete="tel" inputmode="tel" placeholder="08xx xxxx xxxx" maxlength="20" required value="${esc(draft.contact || '')}"><span class="err" hidden>Please enter a valid WhatsApp number.</span></label>
         <label class="field"><span>Instagram <em>(optional)</em></span><input type="text" name="instagram" maxlength="40" placeholder="@yourhandle" value="${esc(draft.instagram || '')}"></label>
       </section>
 
@@ -64,7 +64,7 @@ page.innerHTML = `
       <section class="box">
         <h2><span class="n">3</span>Payment</h2>
         <label class="choice"><input type="radio" name="payment" value="transfer" ${draft.payment !== 'cod' ? 'checked' : ''}>
-          <span><b>Pay now — QRIS or transfer</b><small>Upload your proof of payment. We’ll verify it.</small></span></label>
+          <span><b>Pay now: QRIS or transfer</b><small>Upload your proof of payment. We’ll verify it.</small></span></label>
         <div class="payinfo" id="payinfo" ${draft.payment === 'cod' ? 'hidden' : ''}>
           <div><span class="muted small">Amount to pay</span><div style="font-size:26px;font-weight:800">${rp(P.total)}</div></div>
           ${s.qris_url ? `<img class="qris" src="${esc(s.qris_url)}" alt="QRIS code for Bookworm">` : ''}

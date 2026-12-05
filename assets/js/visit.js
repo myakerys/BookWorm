@@ -1,7 +1,7 @@
 // Visit stats and invite links.
 // Stats: nothing personal is sent. Each device gets a random id, so the staff page can count visitors.
 // Not counted: the preview / local copy, and any browser that has signed in to the staff page.
-import { api, MODE, myOrders } from './api.js?v=202612051319';
+import { api, MODE, myOrders } from './api.js?v=202612051416';
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$|\.(localhost|test)$/.test(location.hostname);
 const ON = MODE === 'live' && !LOCAL;

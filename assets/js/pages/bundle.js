@@ -1,9 +1,9 @@
-import { loadCatalog } from '../api.js?v=202612051319';
-import { getCart, putBundle } from '../cart.js?v=202612051319';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051319';
-import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, IDEA_HEAD, catName } from '../ui.js?v=202612051319';
-import { SEED } from '../seed.js?v=202612051319';
-import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051319';
+import { loadCatalog } from '../api.js?v=202612051416';
+import { getCart, putBundle } from '../cart.js?v=202612051416';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051416';
+import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, IDEA_HEAD, catName } from '../ui.js?v=202612051416';
+import { SEED } from '../seed.js?v=202612051416';
+import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051416';
 
 renderChrome('bundles', SEED.settings);
 const page = $('#page');
@@ -23,7 +23,7 @@ let sets = editLine ? editLine.sets.map(s => s.map(p => ({ ...p }))) : [empty()]
 if (editLine && q.get('add')) sets.push(empty());
 const pre = idx.design[q.get('pick')];
 if (!editLine && pre) { const k = b.slots.indexOf(pre.category); if (k >= 0) sets[0][k] = { design: pre.id, note: '' }; }
-document.title = `${b.name} bundle — Bookworm`;
+document.title = `${b.name} bundle · Bookworm`;
 
 const filled = p => p && idx.design[p.design] && (!idx.design[p.design].is_custom || !!p.file || (p.note || '').trim().length >= 3);
 const missing = () => sets.reduce((a, s) => a + s.filter(p => !filled(p)).length, 0);

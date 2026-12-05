@@ -3,8 +3,8 @@
 //   { id, kind: 'single', design, qty, note, file? }
 //   { id, kind: 'bundle', bundle, sets: [[{ design, note, file? }, ...], ...] }   (qty = sets.length)
 // file = { id, name, type, size }: the customer's own design, kept in IndexedDB (see files.js).
-import { deleteFile } from './files.js?v=202612051319';
-import { track } from './visit.js?v=202612051319';
+import { deleteFile } from './files.js?v=202612051416';
+import { track } from './visit.js?v=202612051416';
 const KEY = 'bw_cart_v2';
 
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -34,6 +34,19 @@ export function addSingle(design, qty = 1, note = '', file = null) {
   if (same) { same.qty = Math.min(200, same.qty + qty); delete same.off; }   // adding more ticks it again
   else c.lines.push({ id: uid(), kind: 'single', design, qty: Math.min(200, qty), note, ...(file ? { file } : {}) });
   track('add', design);
+  return save(c);
+}
+
+// How many of one design are in the cart as single bookmarks (all lines for it, with or without a note).
+export const singleQty = (design, c = getCart()) => c.lines.reduce((n, l) => n + (l.kind === 'single' && l.design === design ? l.qty : 0), 0);
+// The "−" on a shop card: takes one away, from the plain line first (no note or file), else the newest line for it.
+export function takeOne(design) {
+  const c = getCart();
+  const mine = c.lines.filter(l => l.kind === 'single' && l.design === design);
+  const l = mine.find(x => !x.note && !x.file) || mine[mine.length - 1];
+  if (!l) return c;
+  l.qty -= 1;
+  if (l.qty <= 0 && l.file) deleteFile(l.file.id);
   return save(c);
 }
 

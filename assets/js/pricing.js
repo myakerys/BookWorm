@@ -28,7 +28,7 @@ export function priceCart(lines, cat) {
       const qty = Math.max(1, line.qty | 0);
       const r = c.price * qty;
       let problem = '';
-      if (!d.available) problem = 'Sold out — please remove it.';
+      if (!d.available) problem = 'Sold out, please remove it.';
       else if (!noteOk(d, line.note, line.file)) problem = 'Describe your custom design or upload it.';
       rows.push({ line, design: d, category: c, unit: c.price, qty, regular: r, total: r, problem });
       regular += r; total += r; count += qty;
@@ -43,7 +43,7 @@ export function priceCart(lines, cat) {
         const pick = set[i] || {};
         const d = idx.design[pick.design];
         const bad = !d || d.category !== slot || !d.available || !noteOk(d, pick.note, pick.file);
-        if (bad && !problem) problem = !d ? 'Pick a design for every slot.' : !d.available ? `${d.title} is sold out — edit this bundle.` : 'Describe your custom design or upload it.';
+        if (bad && !problem) problem = !d ? 'Pick a design for every slot.' : !d.available ? `${d.title} is sold out, edit this bundle.` : 'Describe your custom design or upload it.';
         return { slot, category: idx.category[slot], design: d, note: pick.note || '', file: pick.file || null };
       }));
       rows.push({ line, bundle: b, unit: b.price, unitRegular: bundleRegular(b, idx), qty, regular: reg, total: tot, sets, problem });
@@ -69,7 +69,7 @@ export function orderText(o, rp) {
   out.push(`Payment: ${o.payment_method === 'cod' ? 'Cash on pick-up/delivery' : 'QRIS / transfer'}`, '', 'Items:');
   for (const it of o.items) {
     if (it.kind === 'single') {
-      out.push(`• ${it.qty} × ${it.category_name} — ${it.name} (${rp(it.total)})${it.note ? `\n   custom: ${it.note}` : ''}`);
+      out.push(`• ${it.qty} × ${it.category_name}: ${it.name} (${rp(it.total)})${it.note ? `\n   custom: ${it.note}` : ''}`);
     } else {
       out.push(`• ${it.qty} × ${it.name} bundle (${rp(it.total)})`);
       it.sets.forEach((s, i) => out.push(`   ${i + 1}) ${s.map(p => p.design + (p.note ? ` [${p.note}]` : '')).join(' + ')}`));

@@ -2,9 +2,9 @@
 //  • LIVE mode  — config.js has Supabase keys: real database, storage and login.
 //  • PREVIEW mode — no keys yet: everything is kept in this browser only, so the
 //    whole flow can be tried before the database exists. Nothing is sent anywhere.
-import { CONFIG, IS_LIVE } from './config.js?v=202612051319';
-import { SEED } from './seed.js?v=202612051319';
-import { priceCart, orderItems } from './pricing.js?v=202612051319';
+import { CONFIG, IS_LIVE } from './config.js?v=202612051416';
+import { SEED } from './seed.js?v=202612051416';
+import { priceCart, orderItems } from './pricing.js?v=202612051416';
 
 export const MODE = IS_LIVE ? 'live' : 'preview';
 
@@ -267,9 +267,16 @@ export function applyDeadline(s) {
 
 /* catalog cache for snappy page loads (refreshed every minute) */
 // raw: the staff page wants the settings exactly as saved (its "Taking orders" box must not untick itself).
+// The shop's own product photos also exist as much smaller .webp files (same size and sharpness), so visitors get those.
+// The database keeps the .png names; the staff page (raw) sees them unchanged.
+const lighter = u => (typeof u === 'string' ? u.replace(/^(assets\/img\/products\/[\w-]+)\.png(\?.*)?$/, '$1.webp') : u);
+function useWebp(v) {
+  for (const d of v.designs || []) { if (Array.isArray(d.images)) d.images = d.images.map(lighter); d.thumb = lighter(d.thumb); }
+  return v;
+}
 export async function loadCatalog({ fresh = false, raw = false } = {}) {
   const k = 'bw_cat_cache_' + MODE;
-  const out = v => (raw ? v : (applyDeadline(v.settings), v));
+  const out = v => (raw ? v : (applyDeadline(v.settings), useWebp(v)));
   if (!fresh && IS_LIVE) {
     try {
       const c = JSON.parse(sessionStorage.getItem(k));

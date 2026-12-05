@@ -1,9 +1,10 @@
 // Shared UI: header/footer, formatting, cards, toast, zoom lightbox, design picker.
-import { MODE, loadCatalog, api, myOrders } from './api.js?v=202612051319';
-import { SEED } from './seed.js?v=202612051319';
-import { cartCount } from './cart.js?v=202612051319';
-import { startI18n, lang } from './i18n.js?v=202612051319';
-import { track, rememberRef } from './visit.js?v=202612051319';
+import { MODE, loadCatalog, api, myOrders } from './api.js?v=202612051416';
+import { SEED } from './seed.js?v=202612051416';
+import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612051416';
+import { startI18n, lang } from './i18n.js?v=202612051416';
+import { track, rememberRef } from './visit.js?v=202612051416';
+import { startLurker } from './lurker.js?v=202612051416';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -11,11 +12,11 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 export const rp = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
 export const lines2br = s => esc(s).replace(/\n/g, '<br>');
 export const params = () => new URLSearchParams(location.search);
-export const WORM = 'assets/img/brand/worm-full.png?v=2';   // v=2: lines on the glasses cleaned off
-export const WORM_HEAD = 'assets/img/brand/worm-head.png';   // cut-out: only for the logo and corners
+export const WORM = 'assets/img/brand/worm-full.webp';      // lines on the glasses cleaned off
+export const WORM_HEAD = 'assets/img/brand/worm-head.webp';   // cut-out: only for the logo and corners
 // Whole heads from the game (nothing cut off): pictures for custom designs and small thumbnails.
-export const IDEA_HEAD = 'assets/img/game/pink-head.png';
-const IDEA_GREEN = 'assets/img/game/green-head.png';
+export const IDEA_HEAD = 'assets/img/game/pink-head.webp';
+const IDEA_GREEN = 'assets/img/game/green-head.webp';
 // Pink and green worm peeking at "your idea" (the custom-design tile).
 export const ideaArt = (label = 'your idea', big = false) =>
   `<div class="custom-tile${big ? ' big' : ''}"><span class="duo" aria-hidden="true"><img class="h-pink" src="${IDEA_HEAD}" alt=""><img class="h-green" src="${IDEA_GREEN}" alt=""></span><span class="lbl">${label}</span></div>`;
@@ -43,7 +44,7 @@ export function renderChrome(active, settings) {
   const head = document.getElementById('site-header');
   if (head) {
     head.innerHTML = `
-      ${MODE === 'preview' ? '<div class="demo-banner"><b>Preview mode</b> — orders stay on this device until the database is connected (see SETUP.md).</div>' : ''}
+      ${MODE === 'preview' ? '<div class="demo-banner"><b>Preview mode</b>: orders stay on this device until the database is connected (see SETUP.md).</div>' : ''}
       <div class="announce" id="announce">${esc(s.announcement || '')}<span class="cd" data-countdown hidden></span></div>
       <header class="site-header">
         <div class="wrap">
@@ -109,6 +110,7 @@ export function renderChrome(active, settings) {
     chromeBound = true;
     rememberRef();
     track('view');
+    startLurker();   // Mean Green peeks in now and then
     window.addEventListener('cart:change', () => updateCartCount(true));
     document.addEventListener('click', e => {
       if (!e.target.closest('#search-btn')) return;
@@ -170,7 +172,9 @@ export function paintCountdown() {
       else el.hidden = true;
       continue;
     }
-    const text = `${id ? 'Pre-order tutup dalam' : 'Pre-order closes in'} ${timeLeft(left, id)}`;
+    // last-day push: say it out loud in the final 24 hours, louder in the final hour
+    const push = left < 36e5 ? (id ? 'Jam terakhir! ' : 'Last hour! ') : left < 864e5 ? (id ? 'Hari terakhir! ' : 'Last day! ') : '';
+    const text = `${push}${id ? 'Pre-order tutup dalam' : 'Pre-order closes in'} ${timeLeft(left, id)}`;
     if (el.textContent !== text) el.textContent = text;
     el.classList.toggle('soon', left < 864e5);   // last day: brighter
     el.hidden = false;
@@ -341,9 +345,38 @@ export function productCard(d, cat, { add = true } = {}) {
       <div class="meta"><span class="price">${rp(price)}</span></div>
       ${add && d.available ? (d.is_custom
         ? `<a class="btn sm alt add" href="product.html?id=${encodeURIComponent(d.id)}">Describe it</a>`
-        : `<button class="btn sm add" type="button" data-add="${esc(d.id)}">Add to cart</button>`) : ''}
+        : `<div class="add-slot" data-slot="${esc(d.id)}">${addControl(d.id)}</div>`) : ''}
     </article>`;
 }
+
+/* Add to cart on a card: a plain button until it's in the cart, then "− 2 +" with "in cart",
+   so people scrolling the shop can see what they've already got and change it right there. */
+const MAX_QTY = 200;
+function addControl(id, n = singleQty(id)) {
+  if (!n) return `<button class="btn sm add" type="button" data-add="${esc(id)}">Add to cart</button>`;
+  return `<div class="stepper sm incart add" role="group" aria-label="In your cart">
+      <button type="button" data-less="${esc(id)}" aria-label="${n === 1 ? 'Remove from cart' : 'One less'}">−</button>
+      <output aria-live="polite">${n}</output>
+      <button type="button" data-more="${esc(id)}" aria-label="One more" ${n >= MAX_QTY ? 'disabled' : ''}>+</button>
+    </div><span class="incart-note">in cart</span>`;
+}
+function refreshAddSlots() {
+  for (const slot of document.querySelectorAll('[data-slot]')) {
+    const id = slot.dataset.slot, n = singleQty(id);
+    if (+slot.dataset.n === n && slot.dataset.n != null) continue;
+    const had = slot.contains(document.activeElement) ? (document.activeElement.dataset.less != null ? 'less' : 'more') : null;
+    slot.dataset.n = n;
+    slot.innerHTML = addControl(id, n);
+    if (had) (slot.querySelector(n ? `[data-${had}]` : '[data-add]') || slot.querySelector('button'))?.focus();   // keep keyboard focus
+  }
+}
+window.addEventListener('cart:change', refreshAddSlots);
+window.addEventListener('pageshow', refreshAddSlots);   // back from the cart page: show the new numbers
+document.addEventListener('click', e => {
+  const more = e.target.closest('[data-more]'), less = e.target.closest('[data-less]');
+  if (more) addSingle(more.dataset.more, 1);
+  else if (less) takeOne(less.dataset.less);
+});
 
 export function bundleCard(b, cat, regularOf) {
   const reg = regularOf(b);

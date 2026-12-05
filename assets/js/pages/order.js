@@ -1,10 +1,10 @@
-import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612051319';
-import { orderText } from '../pricing.js?v=202612051319';
-import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD } from '../ui.js?v=202612051319';
-import { SEED } from '../seed.js?v=202612051319';
-import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051319';
-import { celebrate } from '../celebrate.js?v=202612051319';
-import { inviteLink, track } from '../visit.js?v=202612051319';
+import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612051416';
+import { orderText } from '../pricing.js?v=202612051416';
+import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD } from '../ui.js?v=202612051416';
+import { SEED } from '../seed.js?v=202612051416';
+import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051416';
+import { celebrate } from '../celebrate.js?v=202612051416';
+import { inviteLink, track } from '../visit.js?v=202612051416';
 
 renderChrome('track', SEED.settings);
 const page = $('#page');
@@ -43,7 +43,7 @@ async function load() {
   const stepNames = ['Received', 'Confirmed', 'Making', 'Done'];
   const at = steps.indexOf(o.status);
   const needsProof = o.payment_method === 'transfer' && ['unpaid', 'rejected'].includes(o.payment_status);
-  const payLabel = { unpaid: o.payment_method === 'cod' ? 'Pay on pick-up' : 'Waiting for payment', proof_submitted: 'Proof received — checking', paid: 'Paid', rejected: 'Proof not accepted — please re-upload', refunded: 'Refunded' }[o.payment_status] || o.payment_status;
+  const payLabel = { unpaid: o.payment_method === 'cod' ? 'Pay on pick-up' : 'Waiting for payment', proof_submitted: 'Proof received, checking', paid: 'Paid', rejected: 'Proof not accepted, please re-upload', refunded: 'Refunded' }[o.payment_status] || o.payment_status;
   const link = location.href.replace(/&(new|upfail|designfail)=1/g, '');
   const isCustom = id => !!cat.designs.find(d => d.id === id)?.is_custom;
   const hasCustom = o.items.some(it => it.kind === 'single' ? isCustom(it.design_id) : it.sets.some(set => set.some(p => isCustom(p.design_id))));
@@ -127,7 +127,7 @@ async function load() {
     const slot = $('#game-slot'); if (!slot) return;
     const n = g.rolls_left, ready = g.prizes.filter(z => z.status === 'ready').length;
     slot.innerHTML = `<a class="game-cta patch green" href="game.html?c=${encodeURIComponent(code)}&t=${encodeURIComponent(token)}">
-      <img src="assets/img/game/green-worm.png" alt="">
+      <img src="assets/img/game/green-worm.webp" alt="">
       <span>${n ? `<b>You have ${n} dice roll${n === 1 ? '' : 's'}!</b><small>Play the Bookworm board. Reach square 30 for a free bookmark.</small>`
         : `<b>Your Bookworm board</b><small>${ready ? 'Your free bookmark code is ready.' : `You’re on square ${g.position}. Every bookmark you order adds a roll.`}</small>`}</span>
       <span class="btn sm green">${n ? 'Play' : 'See board'}</span></a>`;

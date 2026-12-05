@@ -1,9 +1,9 @@
 // Staff dashboard: orders, products, bundles & prices, settings, QR code.
-import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612051319';
-import { CONFIG } from '../config.js?v=202612051319';
-import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612051319';
-import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612051319';
-import { dontTrackThisBrowser } from '../visit.js?v=202612051319';
+import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612051416';
+import { CONFIG } from '../config.js?v=202612051416';
+import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612051416';
+import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612051416';
+import { dontTrackThisBrowser } from '../visit.js?v=202612051416';
 
 const app = $('#app');
 const STATUSES = ['pending', 'confirmed', 'processing', 'completed', 'cancelled'];
@@ -68,7 +68,7 @@ function shell() {
       <span class="who">${esc(user.email || '')}</span>
       <button class="btn sm alt" type="button" id="out">Sign out</button>
     </div></div>
-    ${MODE === 'preview' ? '<div class="demo-banner"><b>Preview mode</b> — you’re seeing orders placed in this browser only.</div>' : ''}
+    ${MODE === 'preview' ? '<div class="demo-banner"><b>Preview mode</b>: you’re seeing orders placed in this browser only.</div>' : ''}
     <div class="wrap">
       <nav class="a-tabs" role="tablist">
         ${[['orders', 'Orders'], ['pickup', 'Pick-up list'], ['rewards', 'Rewards'], ['stats', 'Stats'], ['products', 'Products'], ['bundles', 'Bundles & prices'], ['settings', 'Shop settings'], ['qr', 'QR code']]
@@ -101,7 +101,7 @@ function attention() {
 function paintAttention() {
   const a = attention(), n = a.fresh + a.proofs;
   const dot = $('#newdot'); if (dot) { dot.hidden = !n; dot.textContent = n; }
-  document.title = (n ? `(${n}) ` : '') + 'Staff — Bookworm';
+  document.title = (n ? `(${n}) ` : '') + 'Staff · Bookworm';
 }
 
 function render() {
@@ -517,7 +517,7 @@ function renderProducts() {
     <div class="sec-head" style="margin:10px 0 14px"><div><h2 style="font-size:28px">Designs</h2><p>Tap Edit to change photos, text or availability.</p></div>
       <button class="btn sm" type="button" id="newd">+ New design</button></div>
     ${cat.categories.map(c => `
-      <h3 style="margin:18px 0 10px">${esc(c.name)} <span class="muted" style="font-size:15px">${rp(c.price)} each — change prices in “Bundles & prices”</span></h3>
+      <h3 style="margin:18px 0 10px">${esc(c.name)} <span class="muted" style="font-size:15px">${rp(c.price)} each · change prices in “Bundles & prices”</span></h3>
       <div class="plist">${cat.designs.filter(d => d.category === c.id).map(d => `
         <div class="prow">
           <img src="${esc(d.images?.length ? thumbOf(d) : IDEA_HEAD)}" alt="">
@@ -558,7 +558,7 @@ function editDesign(d) {
           <label class="toggle"><input type="checkbox" name="available" ${data.available ? 'checked' : ''}> On sale</label>
           <label class="toggle"><input type="checkbox" name="is_custom" ${data.is_custom ? 'checked' : ''}> Custom (customer describes it)</label></div>
       </div>
-      <div class="field"><span>Photos <em>— first photo is the main one. PNG with transparent background looks best.</em></span>
+      <div class="field"><span>Photos <em>(the first photo is the main one; PNG with a see-through background looks best)</em></span>
         <div class="imgs" id="imgs"></div>
         <div class="upload" style="margin-top:8px"><label class="btn sm alt" for="up">Upload photos</label><input class="sr" id="up" type="file" accept="image/png,image/jpeg,image/webp" multiple><span class="small muted" id="upmsg"></span></div>
       </div>
@@ -586,7 +586,7 @@ function editDesign(d) {
         try { data.images.push(await A.uploadImage(file, 'designs')); drawImgs(); }
         catch (err) { msg.textContent = 'Upload failed: ' + friendlyError(err); return; }
       }
-      msg.textContent = files.length ? 'Uploaded ✓ — remember to Save.' : '';
+      msg.textContent = files.length ? 'Uploaded ✓ Remember to Save.' : '';
       e.target.value = '';
     });
     body.querySelector('#deld')?.addEventListener('click', async () => {

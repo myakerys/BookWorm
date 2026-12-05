@@ -1,10 +1,11 @@
-import { loadCatalog } from '../api.js?v=202612051319';
-import { addSingle } from '../cart.js?v=202612051319';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051319';
+import { loadCatalog, myOrders } from '../api.js?v=202612051416';
+import { lang } from '../i18n.js?v=202612051416';
+import { addSingle, singleQty } from '../cart.js?v=202612051416';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051416';
 import { $, $$, esc, rp, renderChrome, productCard, lightbox, toast, thumbOf, params, fatal, lines2br, numLabel,
-  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, SIZE } from '../ui.js?v=202612051319';
-import { SEED } from '../seed.js?v=202612051319';
-import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612051319';
+  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, SIZE } from '../ui.js?v=202612051416';
+import { SEED } from '../seed.js?v=202612051416';
+import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612051416';
 
 renderChrome('shop', SEED.settings);
 const page = $('#page');
@@ -27,7 +28,7 @@ const labels = d.category === 'mag' && d.images.length > 1 ? d.images.map(labelO
 const pairBundle = cat.bundles.filter(b => b.available && b.slots.includes(d.category))
   .sort((a, b) => (bundleRegular(b, idx) - b.price) - (bundleRegular(a, idx) - a.price))
   .find(b => new Set(b.slots).size > 1) || cat.bundles.find(b => b.available && b.slots.includes(d.category));
-document.title = `${d.title} — ${c.name} bookmark — Bookworm`;
+document.title = `${d.title} · ${c.name} bookmark · Bookworm`;
 
 page.innerHTML = `
   <div class="wrap">
@@ -83,10 +84,16 @@ page.innerHTML = `
           ${d.available ? stepperHtml(1) : ''}
           <button class="btn" type="button" id="add" ${d.available && s.store_open ? '' : 'disabled'}>${!d.available ? 'Sold out' : !s.store_open ? 'Orders closed' : 'Add to cart'}</button>
         </div>
+        <p class="incart-line" id="incart" hidden></p>
+
+        <div class="share-row">
+          <button class="btn sm alt" type="button" id="share">${icon.wa} Send to a friend</button>
+          <button class="link" type="button" id="sharecopy">Copy link</button>
+        </div>
 
         ${pairBundle && !d.is_custom ? `
           <a class="save-note patch green" style="text-decoration:none" href="bundle.html?id=${encodeURIComponent(pairBundle.id)}&pick=${encodeURIComponent(d.id)}">
-            <p><b>Save ${rp(bundleRegular(pairBundle, idx) - pairBundle.price)}</b> — put it in a ${esc(pairBundle.name)} bundle.</p>
+            <p><b>Save ${rp(bundleRegular(pairBundle, idx) - pairBundle.price)}</b> if you put it in a ${esc(pairBundle.name)} bundle.</p>
             <span class="btn sm green">Bundle it</span></a>` : ''}
 
         <div class="accs">
@@ -115,6 +122,43 @@ $('#stage').addEventListener('click', open);
 $('#stage').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
 
 const step = $('.buyrow .stepper') && bindStepper($('.buyrow .stepper'));
+
+/* ---------- send this design to a friend ----------
+   Phones: the share menu, with the bookmark photo attached. Laptops: WhatsApp with the link.
+   Someone who has ordered before shares with their own code (?ref=BW-…): if the friend orders and pays,
+   they get a free dice roll, same as the invite link on the order page. */
+const shareUrl = (() => {
+  const u = new URL(`product.html?id=${encodeURIComponent(d.id)}`, location.href);
+  const mine = myOrders().slice().sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+  if (mine?.code) u.searchParams.set('ref', mine.code);
+  return u.href;
+})();
+const shareText = () => {
+  const id = lang() === 'id';
+  if (d.is_custom) return id ? `Bisa bikin pembatas buku desain sendiri di Bookworm (${rp(c.price)}):` : `You can get your own bookmark design made at Bookworm (${rp(c.price)}):`;
+  return id ? `Lihat pembatas buku ${d.title} dari Bookworm (${rp(c.price)}):` : `Look at this ${d.title} bookmark from Bookworm (${rp(c.price)}):`;
+};
+$('#share').addEventListener('click', async () => {
+  const text = `${shareText()}\n${shareUrl}`;
+  if (navigator.share) {
+    try {
+      // share the photo as PNG: some chat apps turn .webp pictures into stickers
+      const src = d.images[0] && d.images[0].replace(/^(assets\/img\/products\/[\w-]+)\.webp$/, '$1.png');
+      if (src && navigator.canShare) {
+        const blob = await (await fetch(src)).blob();
+        const file = new File([blob], `bookworm-${d.id}.${(blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: blob.type });
+        if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
+      }
+      await navigator.share({ text });
+      return;
+    } catch (e) { if (e?.name === 'AbortError') return; /* closed the menu */ }
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+});
+$('#sharecopy').addEventListener('click', async e => {
+  try { await navigator.clipboard.writeText(shareUrl); e.target.textContent = lang() === 'id' ? 'Link tersalin ✓' : 'Link copied ✓'; }
+  catch { prompt('Copy this link:', shareUrl); }
+});
 
 // Custom bookmarks: describe it, or upload a finished design.
 let picked = null;
@@ -157,6 +201,16 @@ $('#add').addEventListener('click', async () => {
   if (d.is_custom) { $('#note').value = ''; picked = null; $('#dfile').value = ''; $('#dfile-name').textContent = 'PNG, JPG or PDF · max 15 MB'; }
   toast(`<b>${qty} × ${esc(d.title)}</b> added · ${rp(c.price * qty)}`, { img: d.images.length ? thumbOf(d) : IDEA_HEAD, action: { href: 'cart.html', label: 'View cart' } });
 });
+
+// "✓ 2 already in your cart": so nobody adds the same one twice by accident
+function showInCart() {
+  const n = singleQty(d.id), box = $('#incart');
+  box.hidden = !n;
+  if (n) box.innerHTML = `✓ <b>${n}</b> <span>already in your cart</span> · <a href="cart.html">View cart</a>`;
+}
+showInCart();
+window.addEventListener('cart:change', showInCart);
+window.addEventListener('pageshow', showInCart);
 
 document.addEventListener('click', e => {
   const z = e.target.closest('[data-zoom]');
