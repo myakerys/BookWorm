@@ -444,7 +444,7 @@ exception when others then null; end $$;
 -- 7. Starting catalog (same as the current website)
 -- ---------------------------------------------------------------------
 insert into public.settings (id, store_open, announcement, pickup_label, pickup_detail, delivery_enabled, delivery_label, instagram, about)
-values (1, true, 'Pre-order open 4–7 Dec 2026 · Pick-up 11 Dec at FIB A UB', 'Self pick-up at FIB A UB', '11 Dec 2026', true,
+values (1, true, 'Pre-order open 5–8 Dec 2026 · Pick-up 11 Dec at FIB A UB', 'Self pick-up at FIB A UB', '11 Dec 2026', true,
   'Delivery within the UB area', 'bookwormera_', E'A small bookmark shop from Malang, made by readers for readers.\nEvery design starts from a book we love.')
 on conflict (id) do nothing;
 
@@ -497,8 +497,11 @@ on conflict (id) do nothing;
 --   • The code only works once every order that helped reach 30 is marked PAID.
 --     If one of those orders is cancelled, the code is void. Rolls from cancelled orders don't count.
 --
--- Board (must match assets/js/pages/game.js — the site reads it from here):
---   ladders 2→13, 6→17, 19→28 · green worms 11→4, 24→16, 26→18, 29→21
+-- Board (the fun board in assets/js/pages/game.js keeps a copy of these rules):
+--   ladders 2→13, 6→17, 19→28
+--   Mean Green, one green worm that moves: after every roll he sits 1–6 squares ahead of you (never on a
+--   ladder foot, never on 30). Land on him and he chases you back 8 squares. Where he goes is worked out
+--   from the board's phone, trip and roll count, so replaying the rolls always gives the same answer.
 
 -- 1. Tables (only reachable through the functions below)
 create table if not exists public.game_boards (
@@ -536,12 +539,23 @@ create or replace function private.norm_phone(t text) returns text language sql 
   from (select regexp_replace(coalesce(t, ''), '\D', '', 'g') as d) x;
 $$;
 create or replace function private.game_jump(p int) returns int language sql immutable as $$
-  select case p when 2 then 13 when 6 then 17 when 19 then 28               -- ladders
-                when 11 then 4 when 24 then 16 when 26 then 18 when 29 then 21 -- green worms
-                else p end;
+  select case p when 2 then 13 when 6 then 17 when 19 then 28 else p end;   -- ladders
 $$;
 create or replace function private.game_jumps() returns jsonb language sql immutable as $$
-  select '{"2":13,"6":17,"19":28,"11":4,"24":16,"26":18,"29":21}'::jsonb;
+  select '{"2":13,"6":17,"19":28}'::jsonb;
+$$;
+-- Mean Green's square for step k of a trip, when the player stands on p_pos (null once nothing is ahead).
+create or replace function private.game_worm(p_phone text, p_run int, p_step int, p_pos int) returns int
+language sql immutable as $$
+  select case when p_pos >= 29 then null
+              when c in (2, 6, 19) then c + 1 else c end
+  from (select least(p_pos + 1 + ((('x' || substr(md5(p_phone || ':' || p_run || ':' || p_step), 1, 8))::bit(32)::int & 2147483647) % 6), 29) as c) x;
+$$;
+-- Where a move ends: 30 wins, Mean Green's square sends you back 8 (not onto a ladder), a ladder takes you up.
+create or replace function private.game_step(p_land int, p_worm int) returns int language sql immutable as $$
+  select case when p_land >= 30 then 30
+              when p_land = p_worm then (select case when t in (2, 6, 19) then t - 1 else t end from (select greatest(p_land - 8, 1) as t) x)
+              else private.game_jump(p_land) end;
 $$;
 create or replace function private.order_bookmarks(items jsonb) returns int language sql immutable as $$
   select coalesce(sum(case when it ->> 'kind' = 'single' then (it ->> 'qty')::int
@@ -549,24 +563,30 @@ create or replace function private.order_bookmarks(items jsonb) returns int lang
   from jsonb_array_elements(items) it;
 $$;
 
--- Where the piece stands: replays this trip's rolls, skipping cancelled orders.
-create or replace function private.game_position(p_phone text, p_run int) returns int
+-- Where the piece and Mean Green stand: replays this trip's rolls, skipping cancelled orders.
+create or replace function private.game_walk(p_phone text, p_run int) returns jsonb
 language plpgsql stable set search_path = public as $$
-declare pos int := 1; r record;
+declare pos int := 1; k int := 0; w int; r record;
 begin
+  w := private.game_worm(p_phone, p_run, 0, 1);
   for r in select g.value from public.game_rolls g join public.orders o on o.id = g.order_id
             where g.phone = p_phone and g.run = p_run and g.value is not null and o.status <> 'cancelled'
             order by g.rolled_at, g.id loop
-    pos := private.game_jump(least(pos + r.value, 30));
+    pos := private.game_step(least(pos + r.value, 30), w);
     if pos >= 30 then pos := 29; end if;   -- can only happen after a cancelled order changed the path
+    k := k + 1;
+    w := private.game_worm(p_phone, p_run, k, pos);
   end loop;
-  return pos;
+  return jsonb_build_object('pos', pos, 'worm', w);
 end $$;
+create or replace function private.game_position(p_phone text, p_run int) returns int
+language sql stable as $$ select (private.game_walk(p_phone, p_run) ->> 'pos')::int; $$;
 
 create or replace function private.game_state(p_phone text) returns jsonb
 language sql stable set search_path = public as $$
   select jsonb_build_object(
-    'position', private.game_position(p_phone, coalesce(b.run, 1)),
+    'position', (w ->> 'pos')::int,
+    'worm', (w ->> 'worm')::int,
     'run', coalesce(b.run, 1),
     'rolls_left', (select count(*) from public.game_rolls g join public.orders o on o.id = g.order_id
                     where g.phone = p_phone and g.value is null and o.status <> 'cancelled'),
@@ -577,7 +597,8 @@ language sql stable set search_path = public as $$
                        when not exists (select 1 from public.orders o where o.id = any (z.order_ids) and o.payment_status <> 'paid') then 'ready'
                        else 'locked' end) order by z.created_at desc)
       from public.game_prizes z where z.phone = p_phone), '[]'::jsonb))
-  from (select 1) one left join public.game_boards b on b.phone = p_phone;
+  from (select 1) one left join public.game_boards b on b.phone = p_phone
+  cross join lateral (select private.game_walk(p_phone, coalesce(b.run, 1)) as w) gw;
 $$;
 
 -- 3. New orders get their rolls (never blocks the order if something goes wrong)
@@ -616,7 +637,7 @@ create or replace function public.roll_dice(p_code text, p_token uuid) returns j
 language plpgsql security definer set search_path = public as $$
 declare
   o public.orders; b public.game_boards; v_phone text; v_id bigint;
-  v_val int; v_from int; v_land int; v_to int; v_code text;
+  v_val int; v_from int; v_land int; v_to int; v_code text; v_walk jsonb; v_worm int;
 begin
   select * into o from public.orders where code = p_code and token = p_token;
   if not found then raise exception 'NOT_FOUND'; end if;
@@ -630,9 +651,11 @@ begin
   if v_id is null then raise exception 'NO_ROLLS'; end if;
 
   v_val  := 1 + floor(random() * 6)::int;
-  v_from := private.game_position(v_phone, b.run);
+  v_walk := private.game_walk(v_phone, b.run);
+  v_from := (v_walk ->> 'pos')::int;
+  v_worm := (v_walk ->> 'worm')::int;
   v_land := least(v_from + v_val, 30);
-  v_to   := private.game_jump(v_land);
+  v_to   := private.game_step(v_land, v_worm);
   update public.game_rolls set value = v_val, run = b.run, rolled_at = clock_timestamp() where id = v_id;
 
   if v_to >= 30 then
@@ -650,6 +673,7 @@ begin
   end if;
 
   return jsonb_build_object('roll', v_val, 'from', v_from, 'landed', v_land, 'to', v_to, 'won', v_to >= 30, 'prize', v_code,
+                            'worm_was', v_worm, 'caught', v_land < 30 and v_land = v_worm,
                             'state', private.game_state(v_phone));
 end $$;
 
@@ -681,3 +705,164 @@ grant execute on function public.get_game(text, uuid) to anon, authenticated;
 grant execute on function public.roll_dice(text, uuid) to anon, authenticated;
 grant execute on function public.admin_prizes() to authenticated;
 grant execute on function public.admin_redeem_prize(bigint, boolean) to authenticated;
+
+
+-- =====================================================================
+-- Pre-order countdown, invite-a-friend rolls and simple visit stats.
+-- Run once in Supabase → SQL Editor (after schema.sql and game.sql). Safe to run again.
+
+-- =====================================================================
+-- 1. Pre-order countdown: when pre-orders close (shown as a countdown on the site; empty = no countdown)
+-- =====================================================================
+alter table public.settings add column if not exists preorder_ends timestamptz;
+
+-- =====================================================================
+-- 2. Invite a friend
+--    Every order page has a share link (…/?ref=BW-0004). When a friend orders through it and their
+--    order is marked PAID, the person who shared it gets one extra dice roll on their board.
+--    • One roll per friend (a friend's second order doesn't add another).
+--    • Your own number can't invite itself.
+--    • If the friend's order is cancelled later, that roll stops counting (like any cancelled order).
+-- =====================================================================
+alter table public.orders add column if not exists ref_code text;   -- order code of the friend who shared the link
+alter table public.game_rolls add column if not exists source text not null default 'order';   -- 'order' or 'invite'
+
+-- Called by checkout right after place_order(), with the code from the share link.
+create or replace function public.set_order_ref(p_code text, p_token uuid, p_ref text) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.orders o set ref_code = r.code
+    from public.orders r
+   where o.code = p_code and o.token = p_token and o.ref_code is null
+     and o.created_at > now() - interval '15 minutes'
+     and r.code = upper(btrim(coalesce(p_ref, ''))) and r.id <> o.id
+     and private.norm_phone(r.contact_digits) <> private.norm_phone(o.contact_digits);
+  return found;
+end $$;
+
+create or replace function private.on_order_invite() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare r public.orders; v_friend text; v_ref text;
+begin
+  if new.ref_code is null or new.payment_status <> 'paid' or new.status = 'cancelled' then return new; end if;
+  if exists (select 1 from public.game_rolls where order_id = new.id and source = 'invite') then return new; end if;
+  select * into r from public.orders where code = new.ref_code;
+  if not found then return new; end if;
+  v_friend := private.norm_phone(new.contact_digits);
+  v_ref := private.norm_phone(r.contact_digits);
+  if v_friend = v_ref then return new; end if;
+  if exists (select 1 from public.game_rolls g join public.orders x on x.id = g.order_id
+              where g.source = 'invite' and g.phone = v_ref and private.norm_phone(x.contact_digits) = v_friend) then
+    return new;   -- this friend already gave a roll
+  end if;
+  insert into public.game_rolls (phone, order_id, source) values (v_ref, new.id, 'invite');
+  return new;
+exception when others then
+  raise warning 'Bookworm invite roll failed: %', sqlerrm;
+  return new;
+end $$;
+drop trigger if exists orders_invite on public.orders;
+create trigger orders_invite after update of payment_status, status, ref_code on public.orders
+  for each row execute function private.on_order_invite();
+
+-- get_game(): order_rolls now counts only this order's own rolls (not invite rolls it gave a friend),
+-- and it tells the customer how their invites are going.
+create or replace function public.get_game(p_code text, p_token uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare o public.orders; v_phone text;
+begin
+  select * into o from public.orders where code = p_code and token = p_token;
+  if not found then raise exception 'NOT_FOUND'; end if;
+  v_phone := private.norm_phone(o.contact_digits);
+  return private.game_state(v_phone)
+    || jsonb_build_object(
+      'order_cancelled', o.status = 'cancelled',
+      'order_rolls', (select count(*) from public.game_rolls where order_id = o.id and phone = v_phone and source = 'order'),
+      'invites_done', (select count(*) from public.game_rolls g join public.orders x on x.id = g.order_id
+                        where g.phone = v_phone and g.source = 'invite' and x.status <> 'cancelled'),
+      'invites_waiting', (select count(distinct private.norm_phone(x.contact_digits)) from public.orders x
+                           where x.ref_code in (select code from public.orders m where private.norm_phone(m.contact_digits) = v_phone)
+                             and x.status <> 'cancelled' and x.payment_status <> 'paid'
+                             and private.norm_phone(x.contact_digits) <> v_phone
+                             and not exists (select 1 from public.game_rolls g join public.orders y on y.id = g.order_id
+                                              where g.source = 'invite' and g.phone = v_phone
+                                                and private.norm_phone(y.contact_digits) = private.norm_phone(x.contact_digits))));
+end $$;
+
+revoke all on function public.set_order_ref(text, uuid, text) from public;
+grant execute on function public.set_order_ref(text, uuid, text) to anon, authenticated;
+
+-- =====================================================================
+-- 3. Visit stats (no names, numbers or accounts: each device gets a random id)
+-- =====================================================================
+create table if not exists public.page_events (
+  id      bigint generated always as identity primary key,
+  at      timestamptz not null default now(),
+  visitor text not null,                       -- random id kept on the visitor's device
+  kind    text not null check (kind in ('view', 'add', 'order')),
+  page    text not null default '',            -- home, shop, product, cart, checkout, …
+  item    text not null default '',            -- design or bundle id
+  source  text not null default '',            -- first page of a visit: instagram, whatsapp, google, invite, direct, …
+  mobile  boolean not null default false
+);
+create index if not exists page_events_at_idx on public.page_events (at);
+alter table public.page_events enable row level security;
+revoke all on public.page_events from anon, authenticated;
+
+create or replace function public.track(p jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare v text := coalesce(p ->> 'visitor', '');
+begin
+  if v !~ '^[a-z0-9]{8,40}$' or coalesce(p ->> 'kind', '') not in ('view', 'add', 'order') then return; end if;
+  if (select count(*) from public.page_events where visitor = v and at > now() - interval '1 minute') >= 60 then return; end if;
+  insert into public.page_events (visitor, kind, page, item, source, mobile)
+  values (v, p ->> 'kind', left(coalesce(p ->> 'page', ''), 30), left(coalesce(p ->> 'item', ''), 60),
+          left(coalesce(p ->> 'source', ''), 30), coalesce((p ->> 'mobile')::boolean, false));
+exception when others then null;   -- stats must never break the shop
+end $$;
+
+create or replace function public.admin_stats(p_days int) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare since timestamptz := now() - make_interval(days => greatest(1, least(coalesce(p_days, 7), 365)));
+begin
+  if not public.is_admin() then raise exception 'NOT_ALLOWED'; end if;
+  return (with ev as (select * from public.page_events where at > since)
+    select jsonb_build_object(
+      'visitors',  (select count(distinct visitor) from ev),
+      'views',     (select count(*) from ev where kind = 'view'),
+      'mobile',    (select count(distinct visitor) from ev where mobile),
+      'adders',    (select count(distinct visitor) from ev where kind = 'add'),
+      'checkouts', (select count(distinct visitor) from ev where kind = 'view' and page = 'checkout'),
+      'buyers',    (select count(distinct visitor) from ev where kind = 'order'),
+      'days', coalesce((select jsonb_agg(jsonb_build_object('day', d, 'visitors', n) order by d)
+                 from (select (at at time zone 'Asia/Jakarta')::date d, count(distinct visitor) n from ev group by 1) x), '[]'::jsonb),
+      'items', coalesce((select jsonb_agg(jsonb_build_object('item', item, 'views', v, 'adds', a) order by v desc, a desc)
+                 from (select item, count(*) filter (where kind = 'view') v, count(*) filter (where kind = 'add') a
+                         from ev where item <> '' group by item order by 2 desc, 3 desc limit 15) x), '[]'::jsonb),
+      'sources', coalesce((select jsonb_agg(jsonb_build_object('source', s, 'visitors', n) order by n desc)
+                 from (select source s, count(distinct visitor) n from ev where source <> '' group by 1) x), '[]'::jsonb),
+      'invites', (select count(*) from public.orders where ref_code is not null and created_at > since)));
+end $$;
+
+revoke all on function public.track(jsonb) from public;
+revoke all on function public.admin_stats(int) from public;
+grant execute on function public.track(jsonb) to anon, authenticated;
+grant execute on function public.admin_stats(int) to authenticated;
+
+-- Bookworm: stop taking orders automatically when the pre-order closes.
+-- Run once in Supabase → SQL Editor. Safe to run again.
+-- (Staff page → Shop settings → "Pre-order closes" sets the time. Clear it, or set a later time, to take orders again.)
+
+create or replace function private.stop_late_orders() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from public.settings where id = 1 and preorder_ends is not null and now() >= preorder_ends) then
+    raise exception 'STORE_CLOSED';
+  end if;
+  return new;
+end $$;
+
+create or replace trigger orders_preorder_deadline
+  before insert on public.orders
+  for each row execute function private.stop_late_orders();
+

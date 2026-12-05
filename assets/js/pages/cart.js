@@ -1,9 +1,9 @@
-import { loadCatalog } from '../api.js?v=202612051234';
-import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, pickedLines, setPicked } from '../cart.js?v=202612051234';
-import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612051234';
-import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, WORM_HEAD, paintCountdown } from '../ui.js?v=202612051234';
-import { SEED } from '../seed.js?v=202612051234';
-import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051234';
+import { loadCatalog } from '../api.js?v=202612051308';
+import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, pickedLines, setPicked } from '../cart.js?v=202612051308';
+import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612051308';
+import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, WORM_HEAD, paintCountdown } from '../ui.js?v=202612051308';
+import { SEED } from '../seed.js?v=202612051308';
+import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051308';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -55,7 +55,8 @@ function draw() {
         <div class="tot big"><span>Total</span><span>${rp(P.total)}</span></div>
         ${!picked.length ? '<p class="form-error" style="margin:14px 0 0">Tick at least one item to check out.</p>'
           : P.ok ? '' : '<p class="form-error" style="margin:14px 0 0">Fix the item marked in red before checking out.</p>'}
-        ${cat.settings.store_open ? '' : '<p class="form-error" style="margin:14px 0 0">Orders are closed right now.</p>'}
+        ${cat.settings.store_open ? '' : `<p class="form-error" style="margin:14px 0 0"><span>${cat.settings.preorder_over ? 'Pre-order is closed. Thanks for stopping by!' : 'Orders are closed right now.'}</span>
+          <span>Follow</span> <a href="https://instagram.com/${esc(cat.settings.instagram || 'bookwormera_')}" target="_blank" rel="noopener">@${esc(cat.settings.instagram || 'bookwormera_')}</a> <span>for the next drop.</span></p>`}
         ${some && picked.length ? '<p class="small" style="margin:14px 0 0">Only the ticked items are ordered. The rest stay in your cart for later.</p>' : ''}
         <a class="btn block" style="margin-top:18px" href="checkout.html" ${picked.length && P.ok && cat.settings.store_open ? '' : 'aria-disabled="true" onclick="return false"'}>Checkout</a>
         <p class="small muted" style="margin:12px 0 0;text-align:center">Pay by QRIS/transfer or cash on pick-up.</p>

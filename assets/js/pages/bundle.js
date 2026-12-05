@@ -1,9 +1,9 @@
-import { loadCatalog } from '../api.js?v=202612051234';
-import { getCart, putBundle } from '../cart.js?v=202612051234';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051234';
-import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, WORM_HEAD, catName } from '../ui.js?v=202612051234';
-import { SEED } from '../seed.js?v=202612051234';
-import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051234';
+import { loadCatalog } from '../api.js?v=202612051308';
+import { getCart, putBundle } from '../cart.js?v=202612051308';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051308';
+import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, WORM_HEAD, catName } from '../ui.js?v=202612051308';
+import { SEED } from '../seed.js?v=202612051308';
+import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051308';
 
 renderChrome('bundles', SEED.settings);
 const page = $('#page');
@@ -84,8 +84,8 @@ function bar() {
   const n = sets.length, left = missing();
   $('#bar-total').innerHTML = `${rp(b.price * n)}<small>${n} bundle${n > 1 ? 's' : ''} · save ${rp((reg - b.price) * n)}${left ? ` · ${left} pick${left > 1 ? 's' : ''} left` : ''}</small>`;
   const go = $('#go');
-  go.textContent = editLine ? 'Review & save' : `Review & add`;
-  go.setAttribute('aria-disabled', left ? 'true' : 'false');
+  go.textContent = !cat.settings.store_open ? 'Orders closed' : editLine ? 'Review & save' : `Review & add`;
+  go.setAttribute('aria-disabled', left || !cat.settings.store_open ? 'true' : 'false');
 }
 
 $('#builder').addEventListener('click', async e => {
@@ -134,6 +134,7 @@ $('#builder').addEventListener('change', async e => {
 });
 
 $('#go').addEventListener('click', () => {
+  if (!cat.settings.store_open) return;   // closed: they can still look at the bundle, just not add it
   if (missing()) {
     const first = sets.findIndex(s => !s.every(filled));
     const el = $(`#set-${first}`);

@@ -2,9 +2,9 @@
 //  • LIVE mode  — config.js has Supabase keys: real database, storage and login.
 //  • PREVIEW mode — no keys yet: everything is kept in this browser only, so the
 //    whole flow can be tried before the database exists. Nothing is sent anywhere.
-import { CONFIG, IS_LIVE } from './config.js?v=202612051234';
-import { SEED } from './seed.js?v=202612051234';
-import { priceCart, orderItems } from './pricing.js?v=202612051234';
+import { CONFIG, IS_LIVE } from './config.js?v=202612051308';
+import { SEED } from './seed.js?v=202612051308';
+import { priceCart, orderItems } from './pricing.js?v=202612051308';
 
 export const MODE = IS_LIVE ? 'live' : 'preview';
 
@@ -180,7 +180,7 @@ const preview = {
   async getCatalog() { return demoCatalog(); },
   async placeOrder(p) {
     const cat = demoCatalog();
-    if (!cat.settings.store_open) throw new Error('STORE_CLOSED');
+    if (!applyDeadline(cat.settings).store_open) throw new Error('STORE_CLOSED');
     const c = p.customer || {};
     if (!c.name || c.name.trim().length < 2) throw new Error('BAD_NAME');
     const digits = (c.contact || '').replace(/\D/g, '');
@@ -258,17 +258,26 @@ const preview = {
 
 export const api = IS_LIVE ? live : preview;
 
+// Once the pre-order closing time has passed, the shop counts as closed: people can still look around
+// and play the game, but can't order. (The database refuses late orders too.)
+export function applyDeadline(s) {
+  if (s && s.store_open && s.preorder_ends && Date.now() >= Date.parse(s.preorder_ends)) { s.store_open = false; s.preorder_over = true; }
+  return s;
+}
+
 /* catalog cache for snappy page loads (refreshed every minute) */
-export async function loadCatalog({ fresh = false } = {}) {
+// raw: the staff page wants the settings exactly as saved (its "Taking orders" box must not untick itself).
+export async function loadCatalog({ fresh = false, raw = false } = {}) {
   const k = 'bw_cat_cache_' + MODE;
+  const out = v => (raw ? v : (applyDeadline(v.settings), v));
   if (!fresh && IS_LIVE) {
     try {
       const c = JSON.parse(sessionStorage.getItem(k));
-      if (c && Date.now() - c.t < 60_000) return c.v;
+      if (c && Date.now() - c.t < 60_000) return out(c.v);
     } catch { /* ignore */ }
   }
   const v = await api.getCatalog();
   try { sessionStorage.setItem(k, JSON.stringify({ t: Date.now(), v })); } catch { /* ignore */ }
-  return v;
+  return out(v);
 }
 export function dropCatalogCache() { try { sessionStorage.removeItem('bw_cat_cache_' + MODE); } catch { /* ignore */ } }

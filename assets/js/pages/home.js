@@ -1,8 +1,8 @@
-import { loadCatalog } from '../api.js?v=202612051234';
-import { addSingle } from '../cart.js?v=202612051234';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051234';
-import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, lines2br } from '../ui.js?v=202612051234';
-import { SEED } from '../seed.js?v=202612051234';
+import { loadCatalog } from '../api.js?v=202612051308';
+import { addSingle } from '../cart.js?v=202612051308';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051308';
+import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, lines2br } from '../ui.js?v=202612051308';
+import { SEED } from '../seed.js?v=202612051308';
 
 renderChrome('home', SEED.settings);
 drawBoard();
@@ -16,7 +16,7 @@ const ann = document.getElementById('announce'); if (ann) ann.textContent = s.an
 $('#hero-meta').innerHTML = [
   `<span class="pill pink">${esc(s.pickup_label)}${s.pickup_detail ? ' · ' + esc(s.pickup_detail) : ''}</span>`,
   s.delivery_enabled ? `<span class="pill">${esc(s.delivery_label)}</span>` : '',
-  s.store_open ? '' : '<span class="pill cream">Orders closed for now</span>',
+  s.store_open ? '' : `<span class="pill cream">${s.preorder_over ? 'Pre-order closed · next drop soon' : 'Orders closed for now'}</span>`,
 ].join('');
 
 const live = cat.designs.filter(d => !d.is_custom);
@@ -32,7 +32,7 @@ $('#formats').innerHTML = cat.categories.map(c => `
     <div class="fan">${pick(c.id, 2).map(d => `<img src="${esc((c.id === 'mag' && d.images.find(src => /-a\.\w+$/.test(src))) || thumbOf(d))}" alt="" loading="lazy">`).join('')}</div>
   </a>`).join('');
 
-$('#featured').innerHTML = live.map(d => productCard(d, cat)).join('');
+$('#featured').innerHTML = live.map(d => productCard(d, cat, { add: s.store_open })).join('');   // closed: look, don't add
 $('#bundle-list').innerHTML = cat.bundles.filter(b => b.available).map(b => bundleCard(b, cat, x => bundleRegular(x, idx))).join('');
 $('#about-text').innerHTML = lines2br(s.about || '');
 $('#step4').innerHTML = `${esc(s.pickup_label)}${s.pickup_detail ? ' (' + esc(s.pickup_detail) + ')' : ''}${s.delivery_enabled ? ',<br>or delivered around UB.' : '.'}`;

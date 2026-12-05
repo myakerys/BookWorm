@@ -9,8 +9,11 @@
 --   • The code only works once every order that helped reach 30 is marked PAID.
 --     If one of those orders is cancelled, the code is void. Rolls from cancelled orders don't count.
 --
--- Board (must match assets/js/pages/game.js — the site reads it from here):
---   ladders 2→13, 6→17, 19→28 · green worms 11→4, 24→16, 26→18, 29→21
+-- Board (the fun board in assets/js/pages/game.js keeps a copy of these rules):
+--   ladders 2→13, 6→17, 19→28
+--   Mean Green, one green worm that moves: after every roll he sits 1–6 squares ahead of you (never on a
+--   ladder foot, never on 30). Land on him and he chases you back 8 squares. Where he goes is worked out
+--   from the board's phone, trip and roll count, so replaying the rolls always gives the same answer.
 
 -- 1. Tables (only reachable through the functions below)
 create table if not exists public.game_boards (
@@ -48,12 +51,23 @@ create or replace function private.norm_phone(t text) returns text language sql 
   from (select regexp_replace(coalesce(t, ''), '\D', '', 'g') as d) x;
 $$;
 create or replace function private.game_jump(p int) returns int language sql immutable as $$
-  select case p when 2 then 13 when 6 then 17 when 19 then 28               -- ladders
-                when 11 then 4 when 24 then 16 when 26 then 18 when 29 then 21 -- green worms
-                else p end;
+  select case p when 2 then 13 when 6 then 17 when 19 then 28 else p end;   -- ladders
 $$;
 create or replace function private.game_jumps() returns jsonb language sql immutable as $$
-  select '{"2":13,"6":17,"19":28,"11":4,"24":16,"26":18,"29":21}'::jsonb;
+  select '{"2":13,"6":17,"19":28}'::jsonb;
+$$;
+-- Mean Green's square for step k of a trip, when the player stands on p_pos (null once nothing is ahead).
+create or replace function private.game_worm(p_phone text, p_run int, p_step int, p_pos int) returns int
+language sql immutable as $$
+  select case when p_pos >= 29 then null
+              when c in (2, 6, 19) then c + 1 else c end
+  from (select least(p_pos + 1 + ((('x' || substr(md5(p_phone || ':' || p_run || ':' || p_step), 1, 8))::bit(32)::int & 2147483647) % 6), 29) as c) x;
+$$;
+-- Where a move ends: 30 wins, Mean Green's square sends you back 8 (not onto a ladder), a ladder takes you up.
+create or replace function private.game_step(p_land int, p_worm int) returns int language sql immutable as $$
+  select case when p_land >= 30 then 30
+              when p_land = p_worm then (select case when t in (2, 6, 19) then t - 1 else t end from (select greatest(p_land - 8, 1) as t) x)
+              else private.game_jump(p_land) end;
 $$;
 create or replace function private.order_bookmarks(items jsonb) returns int language sql immutable as $$
   select coalesce(sum(case when it ->> 'kind' = 'single' then (it ->> 'qty')::int
@@ -61,24 +75,30 @@ create or replace function private.order_bookmarks(items jsonb) returns int lang
   from jsonb_array_elements(items) it;
 $$;
 
--- Where the piece stands: replays this trip's rolls, skipping cancelled orders.
-create or replace function private.game_position(p_phone text, p_run int) returns int
+-- Where the piece and Mean Green stand: replays this trip's rolls, skipping cancelled orders.
+create or replace function private.game_walk(p_phone text, p_run int) returns jsonb
 language plpgsql stable set search_path = public as $$
-declare pos int := 1; r record;
+declare pos int := 1; k int := 0; w int; r record;
 begin
+  w := private.game_worm(p_phone, p_run, 0, 1);
   for r in select g.value from public.game_rolls g join public.orders o on o.id = g.order_id
             where g.phone = p_phone and g.run = p_run and g.value is not null and o.status <> 'cancelled'
             order by g.rolled_at, g.id loop
-    pos := private.game_jump(least(pos + r.value, 30));
+    pos := private.game_step(least(pos + r.value, 30), w);
     if pos >= 30 then pos := 29; end if;   -- can only happen after a cancelled order changed the path
+    k := k + 1;
+    w := private.game_worm(p_phone, p_run, k, pos);
   end loop;
-  return pos;
+  return jsonb_build_object('pos', pos, 'worm', w);
 end $$;
+create or replace function private.game_position(p_phone text, p_run int) returns int
+language sql stable as $$ select (private.game_walk(p_phone, p_run) ->> 'pos')::int; $$;
 
 create or replace function private.game_state(p_phone text) returns jsonb
 language sql stable set search_path = public as $$
   select jsonb_build_object(
-    'position', private.game_position(p_phone, coalesce(b.run, 1)),
+    'position', (w ->> 'pos')::int,
+    'worm', (w ->> 'worm')::int,
     'run', coalesce(b.run, 1),
     'rolls_left', (select count(*) from public.game_rolls g join public.orders o on o.id = g.order_id
                     where g.phone = p_phone and g.value is null and o.status <> 'cancelled'),
@@ -89,7 +109,8 @@ language sql stable set search_path = public as $$
                        when not exists (select 1 from public.orders o where o.id = any (z.order_ids) and o.payment_status <> 'paid') then 'ready'
                        else 'locked' end) order by z.created_at desc)
       from public.game_prizes z where z.phone = p_phone), '[]'::jsonb))
-  from (select 1) one left join public.game_boards b on b.phone = p_phone;
+  from (select 1) one left join public.game_boards b on b.phone = p_phone
+  cross join lateral (select private.game_walk(p_phone, coalesce(b.run, 1)) as w) gw;
 $$;
 
 -- 3. New orders get their rolls (never blocks the order if something goes wrong)
@@ -113,6 +134,7 @@ from public.orders o cross join lateral generate_series(1, least(private.order_b
 where not exists (select 1 from public.game_rolls g where g.order_id = o.id);
 
 -- 4. For the customer's order link
+--    (growth.sql replaces get_game with a version that also reports invites: if you run this file again, run growth.sql after it.)
 create or replace function public.get_game(p_code text, p_token uuid) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare o public.orders;
@@ -128,7 +150,7 @@ create or replace function public.roll_dice(p_code text, p_token uuid) returns j
 language plpgsql security definer set search_path = public as $$
 declare
   o public.orders; b public.game_boards; v_phone text; v_id bigint;
-  v_val int; v_from int; v_land int; v_to int; v_code text;
+  v_val int; v_from int; v_land int; v_to int; v_code text; v_walk jsonb; v_worm int;
 begin
   select * into o from public.orders where code = p_code and token = p_token;
   if not found then raise exception 'NOT_FOUND'; end if;
@@ -142,9 +164,11 @@ begin
   if v_id is null then raise exception 'NO_ROLLS'; end if;
 
   v_val  := 1 + floor(random() * 6)::int;
-  v_from := private.game_position(v_phone, b.run);
+  v_walk := private.game_walk(v_phone, b.run);
+  v_from := (v_walk ->> 'pos')::int;
+  v_worm := (v_walk ->> 'worm')::int;
   v_land := least(v_from + v_val, 30);
-  v_to   := private.game_jump(v_land);
+  v_to   := private.game_step(v_land, v_worm);
   update public.game_rolls set value = v_val, run = b.run, rolled_at = clock_timestamp() where id = v_id;
 
   if v_to >= 30 then
@@ -162,6 +186,7 @@ begin
   end if;
 
   return jsonb_build_object('roll', v_val, 'from', v_from, 'landed', v_land, 'to', v_to, 'won', v_to >= 30, 'prize', v_code,
+                            'worm_was', v_worm, 'caught', v_land < 30 and v_land = v_worm,
                             'state', private.game_state(v_phone));
 end $$;
 

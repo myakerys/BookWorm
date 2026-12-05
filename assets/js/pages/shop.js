@@ -1,8 +1,8 @@
-import { loadCatalog } from '../api.js?v=202612051234';
-import { addSingle } from '../cart.js?v=202612051234';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051234';
-import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, params, fatal, WORM, searchDesigns } from '../ui.js?v=202612051234';
-import { SEED } from '../seed.js?v=202612051234';
+import { loadCatalog } from '../api.js?v=202612051308';
+import { addSingle } from '../cart.js?v=202612051308';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051308';
+import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, params, fatal, WORM, searchDesigns } from '../ui.js?v=202612051308';
+import { SEED } from '../seed.js?v=202612051308';
 
 let filter = params().get('c') || 'all';
 let query = (params().get('q') || '').trim();
@@ -32,7 +32,7 @@ function renderSearch() {
   const custom = cat.designs.find(d => d.is_custom && d.available);
   $('#shop').innerHTML = found.length
     ? `<p class="muted q-count">${found.length} bookmark${found.length === 1 ? '' : 's'} found</p>
-       <div class="grid">${found.map(d => productCard(d, cat)).join('')}</div>`
+       <div class="grid">${found.map(d => productCard(d, cat, { add: cat.settings.store_open })).join('')}</div>`
     : `<div class="empty" style="padding-top:12px"><img src="${WORM}" alt="">
         <h2>No luck.</h2>
         <p>Nothing matches <b>“${esc(query)}”</b>.<br>Try another title or author, or ask us for a custom one.</p>
@@ -56,7 +56,7 @@ function render() {
 
   $$chips(filter);
 
-  const grid = id => `<div class="grid">${cat.designs.filter(d => d.category === id).map(d => productCard(d, cat)).join('')}</div>`;
+  const grid = id => `<div class="grid">${cat.designs.filter(d => d.category === id).map(d => productCard(d, cat, { add: cat.settings.store_open })).join('')}</div>`;   // closed: look, don't add
   const bundles = `<div class="bundles">${cat.bundles.filter(b => b.available).map(b => bundleCard(b, cat, x => bundleRegular(x, idx))).join('')}</div>`;
   if (filter === 'all') {
     $('#shop').innerHTML = cat.categories.map(c => `

@@ -1,10 +1,10 @@
-import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612051234';
-import { orderText } from '../pricing.js?v=202612051234';
-import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, WORM, WORM_HEAD } from '../ui.js?v=202612051234';
-import { SEED } from '../seed.js?v=202612051234';
-import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051234';
-import { celebrate } from '../celebrate.js?v=202612051234';
-import { inviteLink, track } from '../visit.js?v=202612051234';
+import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612051308';
+import { orderText } from '../pricing.js?v=202612051308';
+import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, WORM_HEAD } from '../ui.js?v=202612051308';
+import { SEED } from '../seed.js?v=202612051308';
+import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051308';
+import { celebrate } from '../celebrate.js?v=202612051308';
+import { inviteLink, track } from '../visit.js?v=202612051308';
 
 renderChrome('track', SEED.settings);
 const page = $('#page');
@@ -113,6 +113,7 @@ async function load() {
       <h2>Collect</h2>
       <p style="margin:0">${o.fulfillment === 'delivery' ? 'Delivery to:<br>' + lines2br(o.address) : esc(s.pickup_label) + (s.pickup_detail ? ' · ' + esc(s.pickup_detail) : '')}</p>
       <p class="small muted" style="margin:8px 0 0">For ${esc(o.customer_name)} · ${esc(o.contact)}</p>
+      ${['completed', 'cancelled'].includes(o.status) ? '' : `<button class="btn block" type="button" id="showcard" style="margin-top:14px">🎟️ ${o.fulfillment === 'delivery' ? 'Show this when we meet' : 'Show this at pick-up'}</button>`}
     </section>
 
     <div style="display:flex;gap:12px;flex-wrap:wrap;padding-bottom:64px">
@@ -165,6 +166,25 @@ async function load() {
       try { await navigator.clipboard.writeText(url); e.target.textContent = 'Link copied ✓'; } catch { prompt('Copy this link:', url); }
     });
   }
+
+  // A big, bright card to hold up at pick-up: we find the name on the Pick-up list straight away.
+  $('#showcard')?.addEventListener('click', () => {
+    const payNote = o.payment_status === 'paid' ? '<span class="pc-pay ok">Paid ✓</span>'
+      : o.payment_status === 'proof_submitted' ? '<span class="pc-pay">Waiting for payment check</span>'
+      : `<span class="pc-pay due"><span>Unpaid: bring the exact amount</span> · ${rp(o.total)}</span>`;
+    const items = o.items.map(it => `${it.qty} × ${esc(it.name)}${it.kind === 'bundle' ? ' bundle' : ''}`).join('<br>');
+    sheet(o.fulfillment === 'delivery' ? 'Show this when we meet' : 'Show this at pick-up', `
+      <div class="pickcard">
+        <img src="${WORM_HEAD}" alt="">
+        <p class="pc-k">Your order code</p>
+        <div class="pc-code">${esc(o.code)}</div>
+        <div class="pc-name">${esc(o.customer_name)}</div>
+        ${payNote}
+        <p class="pc-items">${items}</p>
+        <p class="pc-where">${o.fulfillment === 'delivery' ? lines2br(o.address) : esc(s.pickup_label) + (s.pickup_detail ? '<br>' + esc(s.pickup_detail) : '')}</p>
+        <p class="small muted" style="margin:10px 0 0">Show this screen to us when you collect your order.</p>
+      </div>`);
+  });
 
   $('#copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(link); $('#copy').textContent = 'Link copied ✓'; }

@@ -1,9 +1,9 @@
 // Staff dashboard: orders, products, bundles & prices, settings, QR code.
-import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612051234';
-import { CONFIG } from '../config.js?v=202612051234';
-import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612051234';
-import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, lines2br } from '../ui.js?v=202612051234';
-import { dontTrackThisBrowser } from '../visit.js?v=202612051234';
+import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612051308';
+import { CONFIG } from '../config.js?v=202612051308';
+import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612051308';
+import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, lines2br } from '../ui.js?v=202612051308';
+import { dontTrackThisBrowser } from '../visit.js?v=202612051308';
 
 const app = $('#app');
 const STATUSES = ['pending', 'confirmed', 'processing', 'completed', 'cancelled'];
@@ -22,7 +22,7 @@ async function start() {
   if (!user || user.notAdmin) return login(user?.notAdmin ? `${user.email} is not an admin. Ask the owner to add you (SETUP.md, step 4).` : '');
   dontTrackThisBrowser();   // staff visits to the shop don't count in Stats
   try {
-    cat = await loadCatalog({ fresh: true }); idx = indexCatalog(cat);
+    cat = await loadCatalog({ fresh: true, raw: true }); idx = indexCatalog(cat);
   } catch (e) { app.innerHTML = `<p class="form-error wrap">${esc(friendlyError(e))}</p>`; return; }
   shell();
   A.onOrderChange(async p => {
@@ -510,7 +510,7 @@ function exportCsv(list) {
 }
 
 /* =================== PRODUCTS =================== */
-async function reloadCatalog() { dropCatalogCache(); cat = await loadCatalog({ fresh: true }); idx = indexCatalog(cat); }
+async function reloadCatalog() { dropCatalogCache(); cat = await loadCatalog({ fresh: true, raw: true }); idx = indexCatalog(cat); }
 
 function renderProducts() {
   $('#view').innerHTML = `
@@ -698,7 +698,8 @@ function renderSettings() {
         <label class="field" style="margin-top:14px"><span>Pre-order closes <em>(shows a live “Pre-order closes in 1 day 23:59:59” on the site, in Indonesian time if this computer is set to it; leave empty for no countdown)</em></span>
           <span style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="datetime-local" name="preorder_ends" value="${esc(localInput(s.preorder_ends))}" style="max-width:260px">
           <button class="link" type="button" id="cdclear">Clear</button></span></label>
-        <p class="small muted" style="margin:6px 0 0">The countdown only shows. When the time comes, untick “Taking orders” yourself to close the shop.</p>
+        <p class="small muted" style="margin:6px 0 0">At this time the shop stops taking orders by itself. People can still look around and play the game. To take orders again, set a later time or clear it.</p>
+        ${s.store_open && s.preorder_ends && Date.now() >= Date.parse(s.preorder_ends) ? '<p class="small" style="margin:8px 0 0;font-weight:700;color:var(--rose-deep)">⏹ Pre-order time has passed: the shop is closed to new orders now.</p>' : ''}
       </div>
       <div class="panel-box"><h3>Pick-up & delivery</h3>
         <div class="row2"><label class="field"><span>Pick-up place</span><input type="text" name="pickup_label" maxlength="80" value="${esc(s.pickup_label)}"></label>

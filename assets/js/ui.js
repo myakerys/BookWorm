@@ -1,9 +1,9 @@
 // Shared UI: header/footer, formatting, cards, toast, zoom lightbox, design picker.
-import { MODE, loadCatalog, api, myOrders } from './api.js?v=202612051234';
-import { SEED } from './seed.js?v=202612051234';
-import { cartCount } from './cart.js?v=202612051234';
-import { startI18n, lang } from './i18n.js?v=202612051234';
-import { track, rememberRef } from './visit.js?v=202612051234';
+import { MODE, loadCatalog, api, myOrders } from './api.js?v=202612051308';
+import { SEED } from './seed.js?v=202612051308';
+import { cartCount } from './cart.js?v=202612051308';
+import { startI18n, lang } from './i18n.js?v=202612051308';
+import { track, rememberRef } from './visit.js?v=202612051308';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -11,7 +11,7 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 export const rp = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
 export const lines2br = s => esc(s).replace(/\n/g, '<br>');
 export const params = () => new URLSearchParams(location.search);
-export const WORM = 'assets/img/brand/worm-full.png';
+export const WORM = 'assets/img/brand/worm-full.png?v=2';   // v=2: lines on the glasses cleaned off
 export const WORM_HEAD = 'assets/img/brand/worm-head.png';
 export const SIZE = '12 cm × 3 cm';   // same for clip-on and magnetic
 
@@ -96,6 +96,7 @@ export function renderChrome(active, settings) {
   updateCartCount();
   paintGameBtn();
   endsAt = s.store_open !== false && s.preorder_ends ? Date.parse(s.preorder_ends) || null : null;
+  shopClosed = s.store_open === false && !!s.preorder_ends;   // closed after a pre-order: say so in the banner
   paintCountdown();
   if (!chromeBound) {
     findGame().then(paintGameBtn);
@@ -136,8 +137,11 @@ export function renderChrome(active, settings) {
 /* ---------------- pre-order countdown (set in the staff page: Shop settings → Pre-order closes) ---------------- */
 // Any element with data-countdown shows a live "Pre-order closes in 1 day 23:59:59", ticking every second,
 // and hides once the time has passed.
-let endsAt = null, clockSkew = 0, ticking = false, synced = false;
+let endsAt = null, clockSkew = 0, ticking = false, synced = false, shopClosed = false;
 const now = () => Date.now() + clockSkew;
+// Pages where hitting zero should refresh, so "Add to cart" / "Checkout" turn off straight away.
+// (Not the game or order pages: a refresh there would interrupt someone.)
+const SHOP_PAGES = /(^\/$|index|shop|product|bundle|cart|checkout)(\.html)?$/;
 export function timeLeft(ms, id = lang() === 'id') {
   const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400);
   const two = n => String(n).padStart(2, '0');
@@ -147,9 +151,19 @@ export function timeLeft(ms, id = lang() === 'id') {
 export function paintCountdown() {
   const left = endsAt ? endsAt - now() : 0;
   const id = lang() === 'id';
+  if (endsAt && left <= 0) {   // the time just ran out while the page was open
+    endsAt = null; shopClosed = true;
+    let again = false; try { again = sessionStorage.getItem('bw_closed_reload') === '1'; sessionStorage.setItem('bw_closed_reload', '1'); } catch { /* ignore */ }
+    if (!again && SHOP_PAGES.test(location.pathname)) { setTimeout(() => location.reload(), 1200); }
+  }
   for (const el of document.querySelectorAll('[data-countdown]')) {
     el.setAttribute('data-noi18n', '');   // written in the right language here, every second
-    if (left <= 0) { el.hidden = true; continue; }
+    if (left <= 0) {
+      const banner = el.closest('#announce');
+      if (shopClosed && banner) { el.textContent = id ? 'Pre-order sudah tutup' : 'Pre-order closed'; el.classList.add('soon', 'over'); el.hidden = false; }
+      else el.hidden = true;
+      continue;
+    }
     const text = `${id ? 'Pre-order tutup dalam' : 'Pre-order closes in'} ${timeLeft(left, id)}`;
     if (el.textContent !== text) el.textContent = text;
     el.classList.toggle('soon', left < 864e5);   // last day: brighter
