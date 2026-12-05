@@ -1,10 +1,10 @@
-import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612052158';
-import { orderText } from '../pricing.js?v=202612052158';
-import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD } from '../ui.js?v=202612052158';
-import { SEED } from '../seed.js?v=202612052158';
-import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612052158';
-import { celebrate } from '../celebrate.js?v=202612052158';
-import { inviteLink, track } from '../visit.js?v=202612052158';
+import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612060227';
+import { orderText } from '../pricing.js?v=202612060227';
+import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD } from '../ui.js?v=202612060227';
+import { SEED } from '../seed.js?v=202612060227';
+import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612060227';
+import { celebrate } from '../celebrate.js?v=202612060227';
+import { inviteLink, track } from '../visit.js?v=202612060227';
 
 renderChrome('track', SEED.settings);
 const page = $('#page');

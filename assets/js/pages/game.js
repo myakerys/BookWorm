@@ -2,12 +2,12 @@
 // Prize board (game.html?c=…&t=…): one roll per bookmark ordered; the server rolls the dice and keeps
 //   the board (see supabase/game.sql). Reaching 30 wins a free-bookmark code.
 // Play for fun (game.html, or &mode=fun): anyone can play, unlimited rolls in the browser, no prizes.
-import { api, friendlyError, loadCatalog } from '../api.js?v=202612052158';
-import { $, esc, renderChrome, params, WORM, setGameRolls, myGameLink } from '../ui.js?v=202612052158';
-import { lang } from '../i18n.js?v=202612052158';
-import { SFX, audio, soundOn, setSound } from '../sfx.js?v=202612052158';
-import { story, showComic, chaptersNav } from '../story.js?v=202612052158';
-import { SEED } from '../seed.js?v=202612052158';
+import { api, friendlyError, loadCatalog } from '../api.js?v=202612060227';
+import { $, esc, renderChrome, params, WORM, setGameRolls, myGameLink, toast } from '../ui.js?v=202612060227';
+import { lang } from '../i18n.js?v=202612060227';
+import { SFX, audio, soundOn, setSound } from '../sfx.js?v=202612060227';
+import { story, showComic, chaptersNav } from '../story.js?v=202612060227';
+import { SEED } from '../seed.js?v=202612060227';
 
 renderChrome('track', SEED.settings);
 loadCatalog().then(c => renderChrome('track', c.settings)).catch(() => {});
@@ -268,6 +268,19 @@ const say = parts => { shown = parts.filter(Boolean); msgEl.innerHTML = shown.ma
 // the language button: say the same message again in the new language
 const resay = () => say(shown.map(t => (t.key ? pick(t.key, t.v, t.i) : t)));
 document.addEventListener('click', e => { if (e.target.closest('[data-lang]')) setTimeout(resay); });
+// the mini book above the board: read the comic again
+// (locked until the first win: then it just says how to unlock it, with a little shake)
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-comic]');
+  if (!b || document.querySelector('.comic-wrap')) return;
+  if (b.dataset.comic === 'locked') {
+    toast('Win at least once to unlock the comic.', { img: PINK });
+    b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope');
+    SFX.tick();
+    return;
+  }
+  showComic();
+});
 addEventListener('storage', e => { if (e.key === 'bw_lang') setTimeout(resay); });
 const soundLabel = () => {
   // English here; the language layer translates it (also when the language is switched later)
@@ -399,7 +412,11 @@ rollBtn.addEventListener('click', async () => {
     await wait(1800);
     board.classList.remove('won');
     // fun board, first win: Mean Green shows up in a comic (Chapter 2 is coming soon)
-    if (mode === 'fun' && !story().reply) { await showComic(); panel(); }
+    if (mode === 'fun' && !story().reply) {
+      await showComic(); panel();
+      const nav = document.querySelector('.chapters');   // now the mini book (read it again) appears
+      if (nav) { nav.outerHTML = chaptersNav(1); document.querySelector('.chap-comic')?.classList.add('new'); }
+    }
     place(1, true); pos = 1;
     await wait(900);
     await placeWorms(nextWorms, true);

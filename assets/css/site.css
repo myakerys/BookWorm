@@ -107,6 +107,18 @@ h3 { font-size: 21px; letter-spacing: -0.02em; }
 .announce .cd::before { content: '⏳ '; }
 .announce .cd.soon { background: var(--rose-deep); }
 .announce .cd.over::before { content: '🔒 '; }
+/* what's new (home.js): a thin yellow strip under the pre-order bar, the whole strip is a link, ✕ closes it for good */
+.news { display: flex; align-items: center; background: #f3e27a; border-bottom: 2px solid var(--ink); color: var(--ink); font-size: 13px; font-weight: 700; animation: newsin .4s ease-out; }
+.news a { flex: 1; display: block; min-width: 0; padding: 6px 4px 6px 12px; color: inherit; text-decoration: none; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* one line of text, read as one sentence */
+.news a:hover .news-long, .news a:hover .news-short { text-decoration: underline; }
+.news-tag { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 99px; background: var(--ink); color: #f3e27a; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; vertical-align: 1px; animation: newspulse 1.6s ease-in-out infinite; }
+.news b { margin-left: 6px; }
+.news-short { display: none; }
+.news button { flex: none; width: 36px; align-self: stretch; border: 0; background: none; color: var(--ink); font-size: 14px; font-weight: 800; cursor: pointer; }
+@keyframes newsin { from { opacity: 0; translate: 0 -100%; } }
+@keyframes newspulse { 50% { scale: 1.08; } }
+@media (max-width: 640px) { .news-long { display: none; } .news-short { display: inline; } .news { font-size: 12.5px; } .news a { padding-left: 8px; } .news button { width: 32px; } }
+@media (max-width: 400px) { .news { font-size: 12px; } .news-tag { margin-right: 5px; padding: 1px 6px; font-size: 10px; } .news b { margin-left: 4px; } .news button { width: 28px; } }   /* still one line on narrow phones */
 .invite-done { margin: 12px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--blush); font-weight: 700; font-size: 14px; }
 .cd-line { margin: 12px 0 0; text-align: center; font-weight: 700; font-size: 14px; color: var(--rose-deep); }
 .cd-line::before { content: '⏳ '; }
@@ -762,64 +774,226 @@ details.acc p { margin: 10px 0 0; color: var(--ink-soft); font-size: 15px; }
 a.chap:hover { background: var(--sage-soft); }
 .chap.on { border-style: solid; background: var(--sage-soft); box-shadow: 3px 3px 0 var(--ink); }
 .chap.locked { opacity: .55; }
+/* the mini book next to the chapters: opens the comic again (after it has been seen once) */
+.chap-comic { display: grid; place-items: center; width: 58px; padding: 6px 7px; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); box-shadow: 3px 3px 0 var(--ink); cursor: pointer; transition: rotate .15s; }
+.chap-comic .book-svg { width: 100%; height: auto; }
+.chap-comic:hover { rotate: -6deg; }
+.chap-comic.new { animation: bookwiggle .5s ease-in-out .3s 4; }
+@keyframes bookwiggle { 25% { rotate: -10deg; } 75% { rotate: 10deg; } }
+/* locked until the first win on the fun board: greyed out with a padlock; a tap shakes it and says how to unlock it */
+.chap-comic { position: relative; }
+.chap-comic.locked { border-style: dashed; box-shadow: none; }
+.chap-comic.locked .book-svg { filter: grayscale(1); opacity: .5; }
+.chap-comic.locked:hover { rotate: none; }
+.chap-comic .lock { position: absolute; right: -7px; bottom: -8px; width: 20px; height: 24px; }
+.chap-comic.nope { animation: shake .07s linear 6; }
 .next-ch { margin-top: 14px; animation: arcnudge 1.2s ease-in-out 3; }
 
 /* comic (pops up after the first fun win) */
 html.comic-open { overflow: hidden; }
-.comic-wrap { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 14px; background: rgba(30, 10, 14, .72); animation: fadein .25s; }
+.comic-wrap { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 8px; overflow: hidden; background: rgba(30, 10, 14, .72); animation: fadein .25s; }
 .comic-wrap.bye { opacity: 0; transition: opacity .25s; }
 @keyframes fadein { from { opacity: 0; } }
-.comic { width: min(100%, 860px); max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); overflow-y: auto; padding: 16px; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: 6px 6px 0 #d8c441; }
-.comic-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.comic-head b { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
-.comic-x { width: 36px; height: 36px; border-radius: 999px; border: 2px solid var(--ink); background: var(--white); font-weight: 800; cursor: pointer; }
-.panels { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
-.panel { position: relative; aspect-ratio: 1; overflow: hidden; border: 3px solid var(--ink); border-radius: 6px; background: var(--blush); animation: panelin .45s cubic-bezier(.3, 1.4, .5, 1); }
-.panel:nth-child(odd) { rotate: -.6deg; } .panel:nth-child(even) { rotate: .6deg; }
+/* The comic is a little book (story.js): a burgundy cover with a spine on the left, cream pages stacked on top.
+   One page per chapter. --pw is the width of Chapter 1's panels, a 2:3 comic-book page as big as fits the screen. */
+.cbook { --pw: min(440px, calc(100vw - 74px), calc((100dvh - 130px) / 1.5));
+  position: relative; padding: 8px 8px 10px 16px; border: 3px solid var(--ink); border-radius: 8px 16px 16px 8px;
+  background: linear-gradient(90deg, #4f1a25 0 11px, #7a2c3a 11px); box-shadow: 6px 6px 0 rgba(0, 0, 0, .35); }
+.cbook:focus { outline: none; }
+@supports not (height: 1dvh) { .cbook { --pw: min(440px, calc(100vw - 74px), calc((100vh - 130px) / 1.5)); } }
+.cbook::before { content: ""; position: absolute; left: 3px; top: 10px; bottom: 10px; width: 4px; border-left: 2px dashed rgba(255, 235, 200, .45); }   /* stitching on the spine */
+/* the pages underneath, peeking out at the right and bottom edges */
+.cbook::after { content: ""; position: absolute; z-index: 0; left: 16px; top: 11px; right: 4px; bottom: 6px; border: 2px solid var(--ink); border-radius: 3px 10px 10px 3px; background: var(--paper);
+  box-shadow: 3px 3px 0 -1px var(--paper), 3px 3px 0 1px var(--ink); }
+/* the pages, stacked in one spot; flip.js turns them (the page keeps a clip-path, the folded part is .flap) */
+.leaves { position: relative; z-index: 1; display: grid; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.leaves:active { cursor: grabbing; }
+.leaves img { -webkit-user-drag: none; pointer-events: none; }
+.leaf { grid-area: 1 / 1; position: relative; display: flex; flex-direction: column; min-width: 0; padding: 8px; border: 2px solid var(--ink); border-radius: 3px 10px 10px 3px;
+  background: linear-gradient(90deg, rgba(74, 29, 36, .18), rgba(74, 29, 36, 0) 22px), var(--paper); }
+.leaf.gone { visibility: hidden; }
+.leaf.cover, .leaf.ch2 { contain: size; }   /* Chapter 1's page sets the book's size; these just fill it */
+/* while a page is being turned: a soft shadow on the page along the fold */
+.leaf.curl::after { content: ""; position: absolute; inset: -2px; z-index: 8; pointer-events: none;
+  background: linear-gradient(var(--fa), rgba(74, 29, 36, 0) calc(var(--fs) - 70px), rgba(74, 29, 36, .28) var(--fs)); }
+/* the back of the page being turned, mirrored over the fold: paper, darker near the fold, with a shadow on the page below */
+.flap-wrap { position: absolute; inset: 0; z-index: 20; pointer-events: none; clip-path: inset(-60% -60% -60% 0); filter: drop-shadow(-2px 2px 6px rgba(40, 10, 16, .35)); }
+.flap-wrap[hidden] { display: none; }
+.flap { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; border-radius: 3px 10px 10px 3px;
+  background: linear-gradient(var(--fa), #c9b9a4 var(--fs), #f6eee2 calc(var(--fs) + 26px), #fbf6ef calc(var(--fs) + 90px), #ece1d0 calc(var(--fs) + 400px)); }
+.flap[data-of="cover"] { background: linear-gradient(var(--fa), #b9a07c var(--fs), #e6d5b8 calc(var(--fs) + 26px), #efe2c9 calc(var(--fs) + 120px)); }   /* inside of the cover */
+.turn-btn { position: absolute; z-index: 21; right: 0; bottom: 0; width: 44px; height: 44px; border: 0; background: none; font-size: 22px; opacity: 0; pointer-events: none; }
+.turn-btn:focus-visible { opacity: 1; }
+.comic-x { position: absolute; z-index: 30; top: -12px; right: -12px; width: 34px; height: 34px; border-radius: 999px; border: 2px solid var(--ink); background: var(--white); font-weight: 800; cursor: pointer; box-shadow: 2px 2px 0 var(--ink); }
+.pg-foot { display: flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 6px; padding-right: 26px; }
+.page-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.page-btns[hidden], .turn-hint[hidden] { display: none; }
+.pg-foot .page-btns { animation: bubblein .3s cubic-bezier(.3, 1.6, .5, 1); }
+.page-btns .btn { min-height: 38px; padding: 7px 14px; font-size: 14px; }
+.turn-hint { margin-left: auto; font-size: 13px; font-weight: 800; color: var(--ink-soft); animation: fadein .4s; }
+/* the cover: no title (the book holds every chapter), just the pink worm's head */
+.leaf.cover { align-items: center; justify-content: center; border-color: var(--ink);
+  background: radial-gradient(circle at 50% 45%, rgba(255, 240, 200, .2), rgba(255, 240, 200, 0) 50%), #7a2c3a; box-shadow: inset 0 0 0 8px #7a2c3a, inset 0 0 0 10px #d8b45a; }
+.cover img { width: 46%; height: auto; filter: drop-shadow(4px 5px 0 rgba(40, 10, 16, .45)); animation: coverbob 2.4s ease-in-out infinite; }
+@keyframes coverbob { 50% { translate: 0 -6px; rotate: -3deg; } }
+/* a hardcover: tap it and it swings open on the spine in one piece (flip.js adds .opening) */
+.leaves:has(.cover:not(.gone)) { cursor: pointer; }
+.leaf.cover { transform-origin: left center; backface-visibility: hidden; }
+.leaf.cover.opening { transform: perspective(1600px) rotateY(-180deg); transition: transform .85s cubic-bezier(.5, 0, .3, 1); }
+/* the Chapter 2 page */
+.ch2 { align-items: center; text-align: center; gap: 6px; padding: 14px 10px 10px; }
+.ch2 small { font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-soft); }
+.ch2-title { font-family: var(--display); font-size: clamp(28px, calc(var(--pw) / 10), 44px); line-height: 1; }
+.panel.p-soon { flex: 1; width: 100%; min-height: 0; margin: 4px 0; background: linear-gradient(#12050c, #3a0f1a); }
+.p-soon .hill { z-index: 0; height: 30%; filter: brightness(.3) saturate(.6); }
+.p-soon .c-shadow { width: auto; height: 84%; left: 50%; translate: -50% 0; bottom: -14%; filter: brightness(.16) contrast(1.3) drop-shadow(0 0 12px rgba(185, 210, 122, .55)); animation: rise 1.6s .3s ease-out both; }
+.sfx-sniff { left: 6%; top: 10%; font-size: clamp(16px, 7cqi, 30px); color: #b9d27a; rotate: -6deg; animation-delay: 1.4s; }
+.ch2[inert] .p-soon, .ch2[inert] .p-soon * { animation-play-state: paused; }   /* waits until the page is turned to */
+.ch2-text { margin: 0; font-weight: 800; font-size: 14px; line-height: 1.3; }
+/* Chapter 1's page: two columns of 4:3 panels, the finale across the bottom row */
+.panels { display: grid; grid-template: repeat(4, 1fr) / 1fr 1fr; gap: 6px; width: var(--pw); aspect-ratio: 2 / 3; }
+.panel { position: relative; min-width: 0; min-height: 0; overflow: hidden; container-type: inline-size; border: 3px solid var(--ink); border-radius: 6px; background: var(--blush); animation: panelin .45s cubic-bezier(.3, 1.4, .5, 1); }
 @keyframes panelin { from { transform: scale(.6) rotate(-4deg); opacity: 0; } }
 .panel img { position: absolute; height: auto; }
-.panel .cap { position: absolute; z-index: 3; left: 8px; top: 8px; max-width: calc(100% - 16px); padding: 4px 8px; border: 2px solid var(--ink); background: #f3e27a; font-size: 12px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; line-height: 1.25; }
-.panel .bubble { position: absolute; z-index: 3; max-width: 72%; padding: 8px 12px; border: 2.5px solid var(--ink); border-radius: 18px; background: #fff; font-weight: 800; font-size: 15px; line-height: 1.25; }
+/* text sizes follow the panel's width (cqi), so a phone page reads like a smaller copy of the computer one */
+.panel .cap { position: absolute; z-index: 3; left: 6px; top: 6px; max-width: calc(100% - 12px); padding: .3em .6em; border: 2px solid var(--ink); background: #f3e27a; font-size: clamp(8.5px, 4.4cqi, 12px); font-weight: 800; letter-spacing: .03em; text-transform: uppercase; line-height: 1.25; }
+.panel .bubble { position: absolute; z-index: 3; max-width: 74%; padding: .5em .75em; border: 2.5px solid var(--ink); border-radius: 1.2em; background: #fff; font-weight: 800; font-size: clamp(10px, 5.6cqi, 15px); line-height: 1.25; }
 .panel .bubble::after { content: ""; position: absolute; width: 14px; height: 14px; background: #fff; border: solid var(--ink); border-width: 0 2.5px 2.5px 0; }
 .b-pink { right: 8px; top: 18%; } .b-pink::after { left: 18px; bottom: -9px; transform: rotate(45deg); }
 .b-green { left: 8px; top: 8px; } .b-green::after { right: 26px; bottom: -9px; transform: rotate(45deg); }
-.p-made { background: radial-gradient(circle at 50% 60%, #f6eaa0, #d8c441); }
-.p-made .big30 { position: absolute; left: 10px; bottom: -14px; font-size: 120px; line-height: 1; color: rgba(74, 29, 36, .14); }
-.p-made .c-pink { width: 38%; left: 31%; bottom: 8%; animation: pant 1s ease-in-out infinite; }
-.sweat { position: absolute; width: 10px; height: 14px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #8ec6e8; border: 2px solid var(--ink); left: 66%; top: 42%; animation: drip 1.2s ease-in infinite; }
-.sweat.s2 { left: 28%; top: 48%; animation-delay: .5s; }
-@keyframes pant { 50% { transform: scaleY(.95) translateY(2%); } }
-@keyframes drip { from { transform: translateY(-6px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(16px); opacity: 0; } }
-.p-shadow { background: linear-gradient(#3a1a20, #160709); }
-.p-shadow .c-shadow { width: 92%; left: -8%; bottom: -30%; filter: brightness(0) drop-shadow(0 0 14px rgba(185, 210, 122, .35)); animation: rise 1.6s ease-out both; }
-@keyframes rise { from { transform: translateY(45%); } }
-.p-shadow .c-pink.small { width: 26%; right: 10%; bottom: 8%; animation: arcshiver .12s linear infinite; }
-.p-shadow .bang { position: absolute; right: 16%; bottom: 40%; font-size: 40px; color: #f3e27a; animation: panelin .3s 1s both; }
-.p-close { background: radial-gradient(circle, rgba(74, 29, 36, .18) 1.5px, transparent 2px) 0 0 / 10px 10px, #b9d27a; }
-.p-close .c-green.huge { width: 84%; left: 12%; top: -24%; animation: zoomin 1.2s ease-out both; }
-@keyframes zoomin { from { transform: scale(.75); } }
-.p-reply { background: radial-gradient(circle, rgba(74, 29, 36, .14) 1.5px, transparent 2px) 0 0 / 10px 10px, var(--blush); }
-.p-reply .c-pink.mid, .p-back .c-green.mid { width: 52%; bottom: 4%; }
-.p-reply .c-pink.mid { left: 8%; }
-.p-reply .b-pink { top: 10%; }
-.p-back { background: var(--sage-soft); }
-.p-back.cheeky { background: #e98b8b; }
-.p-back .c-green.mid { right: 6%; }
-.p-back .b-green { top: 8%; }
-.p-back.cheeky .c-green.mid { animation: arcshiver .1s linear 8; }
-.p-dare { background: radial-gradient(circle at 50% 70%, #5c1a26, #1b0609); }
-.p-dare .cap { background: #fff; }
-.p-dare .c-green.dare { width: 54%; left: 23%; bottom: 20%; filter: drop-shadow(0 0 16px rgba(227, 80, 80, .55)); animation: zoomin 1.4s ease-out both; }
-.chomp-text { position: absolute; z-index: 3; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 26px; letter-spacing: -.02em; color: #ff6b6b; text-shadow: 2px 2px 0 #000; transform: rotate(-4deg); animation: panelin .4s .6s both; }
-.comic-foot:empty { display: none; }
-.comic-ask { margin: 16px 0 8px; font-weight: 800; font-size: 18px; text-align: center; }
-.comic-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.comic-choices .btn { min-height: 46px; }
+/* comic scenery. Layers: sky (panel background) 0, heads 1, the hill 2 (so heads peek up from behind it), props 3.
+   The heads are never rotated; Mean Green is drawn big, the pink worm small. */
+.panel img { z-index: 1; }
+.panel .c-pink { clip-path: inset(0 0 22% 0); rotate: -30deg; }   /* half body like the homepage, the neck running off the panel edge; the clip cuts off
+   the loose bit of body at the bottom of the art, and the turn stands the worm up straight so it doesn't look down */
+.panel .sweat, .panel .bang, .panel .book, .panel .flag { z-index: 3; }
+.sfx { position: absolute; z-index: 3; font-family: var(--display); font-weight: 800; font-size: clamp(16px, 12.5cqi, 34px); line-height: 1; letter-spacing: .01em; color: #f3e27a;
+  -webkit-text-stroke: 2.5px var(--ink); paint-order: stroke fill; text-shadow: 3px 3px 0 var(--ink); rotate: -10deg; white-space: nowrap; pointer-events: none; animation: sfxpop .4s .35s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes sfxpop { from { scale: 0; } }
+@keyframes shake { 0%, 100% { translate: -2px 0; } 50% { translate: 2px 0; } }
+.burst { position: absolute; z-index: 0; width: 92%; aspect-ratio: 1; left: -6%; bottom: -14%; background: #fff6b8;
+  clip-path: polygon(50% 0%, 57.3% 17.8%, 71.7% 5%, 70.6% 24.2%, 89.1% 18.8%, 79.7% 35.7%, 98.7% 38.9%, 83% 50%, 98.7% 61.1%, 79.7% 64.3%, 89.1% 81.2%, 70.6% 75.8%, 71.7% 95%, 57.3% 82.2%, 50% 100%, 42.7% 82.2%, 28.3% 95%, 29.4% 75.8%, 10.9% 81.2%, 20.3% 64.3%, 1.3% 61.1%, 17% 50%, 1.3% 38.9%, 20.3% 35.7%, 10.9% 18.8%, 29.4% 24.2%, 28.3% 5%, 42.7% 17.8%);
+  animation: burstin .5s cubic-bezier(.3, 1.5, .5, 1) both, spin 30s linear infinite; }
+@keyframes burstin { from { scale: .2; } }
+@keyframes spin { to { rotate: 360deg; } }
+/* the top of the hill: the board's grass, curving across the bottom of the panel */
+.hill { position: absolute; z-index: 2; left: -25%; right: -25%; bottom: -10%; height: 34%; border-top: 3px solid var(--ink); border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  background: #707452 url(../img/game/grass.jpg?v=2) 0 0 / 33cqi 33cqi repeat; }
+.book { position: absolute; display: block; }
+.book-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.book.glow { filter: drop-shadow(0 0 10px rgba(255, 244, 170, .95)); animation: bookbob 2s ease-in-out infinite; }
+@keyframes bookbob { 50% { translate: 0 -4px; } }
+.spark { position: absolute; font-style: normal; font-size: 8cqi; line-height: 1; color: #fff; -webkit-text-stroke: 1px #c9a400; top: -22px; left: 6%; animation: twinkle 1.4s ease-in-out infinite; }
+.spark.s2 { left: auto; right: 2%; top: -12px; font-size: 5.5cqi; animation-delay: .7s; }
+@keyframes twinkle { 50% { opacity: .25; scale: .6; } }
+.flag { position: absolute; width: 4px; height: 30%; background: var(--ink); border-radius: 2px; }
+.flag::after { content: ""; position: absolute; left: 4px; top: 0; width: 13cqi; height: 9cqi; border: 2.5px solid var(--ink); background: repeating-conic-gradient(#fff 0 25%, #2a1a1d 0 50%) 0 0 / 4.4cqi 4.4cqi;
+  transform-origin: left; animation: wave 1.6s ease-in-out infinite; }
+@keyframes wave { 50% { transform: skewY(7deg) scaleX(.9); } }
 
-@media (max-width: 560px) {
-  .panels { grid-template-columns: 1fr; }
-  .panel { aspect-ratio: 4 / 3; }
-}@media (min-width: 860px) { .game { grid-template-columns: minmax(0, 1.3fr) minmax(300px, .7fr); } }
+/* 1. made it: a sunny hill top, the finish flag and a glowing book; the pink worm peeks over the grass */
+.p-made { background:
+    radial-gradient(circle at 80% 30%, #fff8cf 0 9%, rgba(255, 248, 207, 0) 32%),
+    repeating-conic-gradient(from 0deg at 80% 30%, #c4e5f3 0 8deg, #a8d4ea 8deg 16deg); }
+.p-made .c-pink { width: 44%; left: 4%; top: 38%; transform-origin: bottom; animation: pant 1s ease-in-out infinite; }
+.p-made .b-pink { top: 33%; }
+.p-made .flag { left: 58%; bottom: 20%; }
+.p-made .book { right: 5%; bottom: 13%; width: 32%; }
+.sweat { position: absolute; width: 3.6cqi; height: 5cqi; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #8ec6e8; border: 2px solid var(--ink); left: 34%; top: 40%; animation: drip 1.2s ease-in infinite; }
+@keyframes pant { 50% { transform: scaleY(.95); } }
+@keyframes drip { from { transform: translateY(-6px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(16px); opacity: 0; } }
+/* 2. sunset: something huge rises behind the hill, the pink worm shakes */
+.p-shadow { background: linear-gradient(#2b1230 0%, #8c3b5e 48%, #f0a060 80%); }
+.p-shadow .hill { filter: brightness(.45) saturate(.8); }
+.p-shadow .c-shadow { width: 86%; left: -4%; bottom: 0; filter: brightness(.16) contrast(1.3) drop-shadow(0 0 12px rgba(185, 210, 122, .55)); animation: rise 1.6s ease-out both; }
+@keyframes rise { from { transform: translateY(60%); } }
+.p-shadow .c-pink { width: 40%; right: -6%; top: 54%; scale: -1 1; rotate: 30deg; animation: shake .12s linear infinite; }
+.p-shadow .book { right: 31%; bottom: 11%; width: 19%; }
+.p-shadow .bang { position: absolute; right: 20%; bottom: 50%; font-size: 15cqi; color: #f3e27a; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; animation: panelin .3s 1s both; }
+.sfx-gulp { right: 34%; top: 44%; font-size: clamp(12px, 9cqi, 24px); color: #fff; rotate: 6deg; }
+/* 3. close-up: dark zoom lines, a red glow, Mean Green fills the panel */
+.p-close { background:
+    radial-gradient(circle at 50% 62%, rgba(150, 30, 40, .6) 0 22%, rgba(150, 30, 40, 0) 62%),
+    repeating-conic-gradient(from 0deg at 50% 62%, #26391b 0 3deg, #0d1509 3deg 4.5deg, #26391b 4.5deg 9deg); }
+.p-close .c-green { width: 104%; left: -2%; bottom: -16%; animation: zoomin 1.2s ease-out both; }
+@keyframes zoomin { from { transform: scale(.75); } }
+.sfx-hiss { left: 10px; bottom: 12px; font-size: clamp(14px, 10.5cqi, 28px); color: #b9d27a; rotate: -4deg; }
+/* speech bubbles pop in a moment after their panel, so each panel reads in order */
+.panel .bubble { transform-origin: 30% 100%; animation: bubblein .3s .35s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes bubblein { from { scale: 0; opacity: 0; } }
+/* typewriter text (typeIn in story.js): every letter takes its space from the start and shows when typed.
+   The text is invisible from the moment the panel appears (before typeIn splits it into letters), so the whole
+   line never flashes up first. */
+.panels .cap, .panels .bubble { color: transparent; }
+/* a speech bubble stays hidden until it's that worm's turn to talk (after the caption has typed); typeIn adds .show */
+.panels .bubble { opacity: 0; animation: none; }
+.panels .bubble.show { opacity: 1; animation: bubblein .3s cubic-bezier(.3, 1.6, .5, 1) both; }
+/* (shown with colour, not visibility: a visible letter would show through a page that has been turned) */
+.tw.on { color: var(--ink); }
+/* 4. the pink worm pleads, in front of a starburst */
+.p-reply { background: radial-gradient(circle, rgba(74, 29, 36, .16) 1.6px, transparent 2.1px) 0 0 / 10px 10px, #f2b8c4; }
+.p-reply .c-pink { width: 64%; left: -8%; top: 30%; }
+.p-reply .b-pink { top: 10%; }
+/* 5. Mean Green claims it: smug green rays */
+.p-claim { background:
+    radial-gradient(circle at 70% 75%, rgba(226, 238, 200, .9) 0 18%, rgba(226, 238, 200, 0) 55%),
+    repeating-conic-gradient(from 0deg at 70% 75%, #cfe1a8 0 7deg, #a9c47a 7deg 14deg); }
+.p-claim .c-green { width: 88%; right: -10%; bottom: -26%; }
+/* a plain bubble in the sky above his head, its tail pointing down at him, like the other bubbles */
+.p-claim .b-green { left: 7%; top: 7%; min-width: 30%; text-align: center; }
+.p-claim .b-green::after { right: 12px; }
+/* 6. "Womp womp.", then the pink worm zooms off the left edge with the book, leaving a puff of dust.
+   Starts once "Womp womp." has been typed (story.js adds .go). */
+.p-run { background:
+    radial-gradient(circle at 80% 30%, #fff8cf 0 9%, rgba(255, 248, 207, 0) 32%),
+    repeating-conic-gradient(from 0deg at 80% 30%, #c4e5f3 0 8deg, #a8d4ea 8deg 16deg); }
+/* story.js adds .go to the panel at the moment it plays the fart, so the dash, the cloud and the sound start together */
+.runner { position: absolute; inset: 0; z-index: 1; }
+.p-run.go .runner { animation: runaway .45s cubic-bezier(.55, 0, .9, .45) forwards; }
+@keyframes runaway { 10% { translate: 2% -4%; } to { translate: -190% -8%; } }
+.p-run .c-pink { width: 44%; left: 22%; top: 38%; }
+.p-run .book { left: 6%; bottom: 26%; width: 30%; }
+.p-run.go .b-pink { animation: bubbleout .15s forwards; }
+@keyframes bubbleout { to { scale: .6; opacity: 0; } }
+/* the fart that sends it off: a green-yellow gas cloud puffs out where it stood, wobbles, drifts up and fades away */
+.gas { position: absolute; z-index: 3; left: 44%; bottom: 24%; width: 40%; aspect-ratio: 2; opacity: 0;
+  background: radial-gradient(circle at 24% 62%, #d3dc8e 0 22%, transparent 23%), radial-gradient(circle at 50% 44%, #e2e8a6 0 28%, transparent 29%), radial-gradient(circle at 76% 62%, #c4cf74 0 21%, transparent 22%);
+  filter: drop-shadow(2px 0 0 #4a1d24) drop-shadow(-2px 0 0 #4a1d24) drop-shadow(0 2px 0 #4a1d24) drop-shadow(0 -2px 0 #4a1d24);
+  }
+/* the cloud puffs out, settles and stays (with its stink lines and PFFFT), so the panel still shows the getaway */
+.p-run.go .gas { animation: gasout 1.3s ease-out forwards, gaswobble 2.4s 1.3s ease-in-out infinite alternate; }
+.gas::after { content: ""; position: absolute; right: 92%; top: 24%; width: 90%; height: 52%; background: repeating-linear-gradient(180deg, rgba(74, 29, 36, .5) 0 2px, transparent 2px 9px); }
+@keyframes gasout {
+  0% { scale: .2; opacity: 0; }
+  25% { scale: 1.5; opacity: 1; }
+  45% { scale: 1.2; }
+  65% { scale: 1.38; }
+  100% { scale: 1.3; translate: -6% -14%; opacity: 1; } }
+@keyframes gaswobble { from { rotate: -2deg; } to { rotate: 3deg; } }
+.stink { position: absolute; left: 36%; bottom: 80%; width: 9%; height: 70%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 40'%3E%3Cpath d='M5 39c-4-5 4-9 0-14s4-9 0-14s3-7 0-10' fill='none' stroke='%236f7d22' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  animation: stinkup 1s linear infinite; }
+.stink.s2 { left: 60%; animation-delay: .5s; }
+@keyframes stinkup { from { translate: 0 30%; opacity: 0; } 30% { opacity: 1; } to { translate: 0 -40%; opacity: 0; } }
+.sfx-pfft { left: 8%; top: 28%; font-size: clamp(16px, 12.5cqi, 34px); color: #e2e8a6; rotate: -8deg; opacity: 0; animation: none; }
+.p-run.go .sfx-pfft { opacity: 1; animation: sfxpop .3s cubic-bezier(.3, 1.6, .5, 1) both; }
+/* 7. finale, the whole row: night, Mean Green rises, gets mad (shakes, red pulse, GRRR),
+   then "I WILL find you." slams in 1.3 s after the panel appears (THREAT_AT in story.js) */
+.p-last { grid-column: 1 / -1; background: linear-gradient(#12050c, #3a0f1a); }
+.p-last::before { content: ""; position: absolute; inset: 0; z-index: 0; opacity: .5;
+  background: radial-gradient(circle at 72% 62%, rgba(220, 40, 50, .85) 0 14%, rgba(92, 26, 38, .5) 32%, rgba(27, 6, 9, 0) 60%);
+  animation: redpulse .5s .7s ease-in-out 4 alternate both; }
+@keyframes redpulse { to { opacity: 1; } }
+.p-last .hill { z-index: 0; height: 26%; filter: brightness(.3) saturate(.6); }
+.moon { position: absolute; z-index: 0; right: 4%; top: 12%; width: 8%; aspect-ratio: 1; border-radius: 50%; background: #fdf3c4; box-shadow: inset -7px -4px 0 #e8d68e, 0 0 18px rgba(253, 243, 196, .5); }
+.p-last .c-green { height: 118%; width: auto; right: 10%; bottom: -10%; filter: contrast(1.1) drop-shadow(0 0 18px rgba(227, 60, 60, .75));
+  animation: rise .7s ease-out both, shake .07s .7s linear 14; }
+.sfx-grr { right: 40%; top: 12%; font-size: clamp(16px, 5cqi, 30px); color: #ff6b6b; rotate: 8deg; animation: sfxpop .3s .75s cubic-bezier(.3, 1.6, .5, 1) both; }
+.threat { position: absolute; z-index: 3; left: 5%; top: 50%; translate: 0 -50%; font-family: var(--display); font-weight: 800; font-size: clamp(20px, 7cqi, 48px); max-width: 56%; line-height: 1; letter-spacing: -.01em;
+  color: #ff6b6b; -webkit-text-stroke: 2px #000; paint-order: stroke fill; text-shadow: 4px 4px 0 #000; rotate: -4deg;
+  animation: slam .35s 1.3s cubic-bezier(.3, 1.8, .5, 1) both, shake .06s 1.65s linear 10; }
+@keyframes slam { from { scale: 3; opacity: 0; } 60% { opacity: 1; } }
+@media (min-width: 860px) { .game { grid-template-columns: minmax(0, 1.3fr) minmax(300px, .7fr); } }
 .board-wrap { position: relative; width: 100%; max-width: 560px; margin: 0 auto; aspect-ratio: 5 / 6; border: 2px solid var(--ink); border-radius: 16px; overflow: hidden; box-shadow: 5px 5px 0 var(--ink); background: var(--cream); }
 .gboard { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(6, 1fr); }
 .gboard .sq::after { inset: 5px; }

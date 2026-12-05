@@ -44,6 +44,28 @@ function noise(at, dur, vol, freq, q = .8) {
   s.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
   s.connect(f).connect(g).connect(bus); s.start(t);
 }
+// Recorded sounds (assets/sfx/*.mp3), for the few spots where the synth isn't enough. They're decoded once, then
+// played straight to the speakers (not through the soft filter) and follow the same sound on/off switch.
+// The files start with some silence (the fart has 0.78 s of it), so playback skips to where the sound begins,
+// which keeps it in sync with the animation it belongs to.
+const clips = {};
+export function loadClip(name) {
+  const c = audio(); if (!c) return Promise.resolve(null);
+  if (!clips[name]) clips[name] = fetch(`assets/sfx/${name}.mp3`).then(r => r.arrayBuffer())
+    .then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no)))
+    .then(buf => {
+      const d = buf.getChannelData(0); let i = 0;
+      while (i < d.length && Math.abs(d[i]) < .02) i++;
+      return { buf, lead: Math.max(0, i / buf.sampleRate - .02) };
+    }).catch(() => null);
+  return clips[name];
+}
+async function clip(name, vol = .8) {
+  const c = audio(); if (!c) return;
+  const cl = await loadClip(name); if (!cl || !on) return;
+  const s = c.createBufferSource(), g = c.createGain(); s.buffer = cl.buf; g.gain.value = vol;
+  s.connect(g).connect(c.destination); s.start(0, cl.lead);
+}
 // a dice hitting a wooden board: low knock + a little rattle
 const knock = (at, v) => { tone(210 + Math.random() * 50, at, .14, { vol: .22 * v, to: 120, attack: .004 }); noise(at, .06, .35 * v, 700 + Math.random() * 200); };
 export const SFX = {
@@ -62,5 +84,11 @@ export const SFX = {
   rummage: () => { for (let i = 0; i < 5; i++) noise(i * .09 + Math.random() * .03, .08, .14, 500 + Math.random() * 400, .9); },
   scare: () => { noise(0, .55, .35, 1100, .4); tone(900, 0, .7, { type: 'sawtooth', vol: .1, to: 80 }); tone(55, 0, .6, { vol: .3, to: 35 }); },
   phew: () => tone(520, 0, .55, { vol: .07, to: 260 }),
+  // a typewriter key: a short click with a little wooden knock under it, never exactly the same twice
+  type: () => { noise(0, .022, .09, 2600 + Math.random() * 900, 1.4); tone(150 + Math.random() * 40, 0, .035, { type: 'triangle', vol: .05, attack: .002 }); },
+  page: () => { noise(0, .3, .1, 2200, .5); noise(.18, .22, .07, 1100, .6); },   // a page turning: a papery swish
+  // the comic's ending: recorded sounds the user picked (an angry grunt, a fart)
+  grunt: () => clip('angry'),
+  fart: () => clip('fart'),
   win: () => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * .13, .26, { type: 'triangle', vol: .12 })); [1319, 1568, 2093].forEach((f, i) => tone(f, .85 + i * .08, .35, { vol: .045 })); },
 };
