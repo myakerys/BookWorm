@@ -1,9 +1,9 @@
-import { loadCatalog } from '../api.js?v=202612051202';
-import { getCart, putBundle } from '../cart.js?v=202612051202';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051202';
-import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, WORM_HEAD, catName } from '../ui.js?v=202612051202';
-import { SEED } from '../seed.js?v=202612051202';
-import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051202';
+import { loadCatalog } from '../api.js?v=202612051234';
+import { getCart, putBundle } from '../cart.js?v=202612051234';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051234';
+import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, WORM_HEAD, catName } from '../ui.js?v=202612051234';
+import { SEED } from '../seed.js?v=202612051234';
+import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612051234';
 
 renderChrome('bundles', SEED.settings);
 const page = $('#page');

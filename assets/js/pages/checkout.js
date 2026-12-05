@@ -1,10 +1,10 @@
-import { loadCatalog, api, friendlyError, rememberOrder, MODE, dropCatalogCache } from '../api.js?v=202612051202';
-import { getCart, pickedLines, clearPicked } from '../cart.js?v=202612051202';
-import { priceCart } from '../pricing.js?v=202612051202';
-import { $, $$, esc, rp, renderChrome, fatal, sheet, lines2br, paintCountdown } from '../ui.js?v=202612051202';
-import { savedRef, forgetRef } from '../visit.js?v=202612051202';
-import { SEED } from '../seed.js?v=202612051202';
-import { cartFiles, getFile, deleteFile, noteWithFile, fileChip } from '../files.js?v=202612051202';
+import { loadCatalog, api, friendlyError, rememberOrder, MODE, dropCatalogCache } from '../api.js?v=202612051234';
+import { getCart, pickedLines, clearPicked } from '../cart.js?v=202612051234';
+import { priceCart } from '../pricing.js?v=202612051234';
+import { $, $$, esc, rp, renderChrome, fatal, sheet, lines2br, paintCountdown } from '../ui.js?v=202612051234';
+import { savedRef, forgetRef } from '../visit.js?v=202612051234';
+import { SEED } from '../seed.js?v=202612051234';
+import { cartFiles, getFile, deleteFile, noteWithFile, fileChip } from '../files.js?v=202612051234';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -22,6 +22,12 @@ if (!P.ok || !s.store_open) { location.replace('cart.html'); throw new Error('ca
 const designs = cartFiles(lines,(id, kind) => kind === 'bundle' ? (cat.bundles.find(b => b.id === id)?.name || id) : (cat.designs.find(d => d.id === id)?.title || id));
 const draft = (() => { try { return JSON.parse(sessionStorage.getItem('bw_checkout')) || {}; } catch { return {}; } })();
 let proofFile = null;
+// Delivery is only on the UB campus, so ask for a campus spot, not a street address.
+const UB_PLACES = ['FIB', 'FISIP', 'FEB', 'FH', 'FIA', 'FILKOM', 'FT', 'FMIPA', 'FP', 'FAPET', 'FPIK', 'FTP', 'FK', 'FKG', 'FKH', 'FIKES', 'Vokasi', 'Pascasarjana', 'Rektorat', 'Perpustakaan Pusat', 'Masjid Raden Patah', 'Samantha Krida'];
+const campusSpot = () => {
+  const s = [val('faculty'), val('building'), val('landmark')].filter(Boolean).join(' · ');
+  return s.length < 5 ? s + ' (UB)' : s;   // the server wants at least 5 characters; "FIB" alone is fine
+};
 
 page.innerHTML = `
   <div class="page-head"><p class="eyebrow"><a href="cart.html" class="textlink">← Cart</a></p>
@@ -42,8 +48,17 @@ page.innerHTML = `
           <span><b>${esc(s.pickup_label)}</b><small>${esc(s.pickup_detail || '')}</small></span></label>
         ${s.delivery_enabled ? `<label class="choice"><input type="radio" name="fulfillment" value="delivery" ${draft.fulfillment === 'delivery' ? 'checked' : ''}>
           <span><b>${esc(s.delivery_label)}</b><small>We’ll arrange the time with you on WhatsApp.</small></span></label>` : ''}
-        <label class="field" id="f-address" ${draft.fulfillment === 'delivery' ? '' : 'hidden'}><span>Delivery address</span>
-          <textarea name="address" maxlength="300" placeholder="Building / kos name, room, street, landmark">${esc(draft.address || '')}</textarea><span class="err" hidden>Please enter your delivery address.</span></label>
+        <div id="addr-box" style="margin-top:14px" ${draft.fulfillment === 'delivery' ? '' : 'hidden'}>
+          <p class="small muted" style="margin:0 0 12px">Where on campus should we bring it?</p>
+          <label class="field" id="f-address"><span>Faculty / area</span>
+            <input type="text" name="faculty" list="ub-places" maxlength="80" placeholder="e.g. FIB" value="${esc(draft.faculty || '')}">
+            <span class="err" hidden>Please tell us the faculty or area.</span></label>
+          <datalist id="ub-places">${UB_PLACES.map(p => `<option value="${esc(p)}">`).join('')}</datalist>
+          <label class="field"><span>Building, floor / room <em>(optional)</em></span>
+            <input type="text" name="building" maxlength="80" placeholder="e.g. Gedung A, 2nd floor" value="${esc(draft.building || '')}"></label>
+          <label class="field"><span>Landmark / where to meet <em>(optional)</em></span>
+            <input type="text" name="landmark" maxlength="120" placeholder="e.g. in front of the canteen" value="${esc(draft.landmark || '')}"></label>
+        </div>
       </section>
 
       <section class="box">
@@ -94,7 +109,7 @@ const val = n => form.elements[n]?.value?.trim() || '';
 const radio = n => form.querySelector(`[name=${n}]:checked`)?.value;
 
 form.addEventListener('change', e => {
-  if (e.target.name === 'fulfillment') $('#f-address').hidden = radio('fulfillment') !== 'delivery';
+  if (e.target.name === 'fulfillment') $('#addr-box').hidden = radio('fulfillment') !== 'delivery';
   if (e.target.name === 'payment') $('#payinfo').hidden = radio('payment') !== 'transfer';
   if (e.target.id === 'proof') {
     proofFile = e.target.files[0] || null;
@@ -103,14 +118,14 @@ form.addEventListener('change', e => {
   }
 });
 form.addEventListener('input', () => {
-  try { sessionStorage.setItem('bw_checkout', JSON.stringify({ name: val('name'), contact: val('contact'), instagram: val('instagram'), fulfillment: radio('fulfillment'), address: val('address'), payment: radio('payment'), notes: val('notes') })); } catch { /* ignore */ }
+  try { sessionStorage.setItem('bw_checkout', JSON.stringify({ name: val('name'), contact: val('contact'), instagram: val('instagram'), fulfillment: radio('fulfillment'), faculty: val('faculty'), building: val('building'), landmark: val('landmark'), payment: radio('payment'), notes: val('notes') })); } catch { /* ignore */ }
 });
 
 function validate() {
   const checks = [
     ['f-name', val('name').length >= 2],
     ['f-contact', (d => d.length >= 9 && d.length <= 15)(val('contact').replace(/\D/g, ''))],
-    ['f-address', radio('fulfillment') !== 'delivery' || val('address').length >= 5],
+    ['f-address', radio('fulfillment') !== 'delivery' || val('faculty').length >= 2],
   ];
   let first = null;
   for (const [id, ok] of checks) {
@@ -128,7 +143,7 @@ form.addEventListener('submit', e => {
   if (!validate()) return;
   const payload = {
     customer: { name: val('name'), contact: val('contact'), instagram: val('instagram').replace(/^@/, '') },
-    fulfillment: radio('fulfillment'), address: radio('fulfillment') === 'delivery' ? val('address') : '',
+    fulfillment: radio('fulfillment'), address: radio('fulfillment') === 'delivery' ? campusSpot() : '',
     payment_method: radio('payment'), notes: val('notes'),
     lines: lines.map(l => l.kind === 'single'
       ? { kind: 'single', design: l.design, qty: l.qty, note: noteWithFile(l.note, l.file) }

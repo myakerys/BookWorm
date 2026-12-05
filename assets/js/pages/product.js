@@ -1,10 +1,10 @@
-import { loadCatalog } from '../api.js?v=202612051202';
-import { addSingle } from '../cart.js?v=202612051202';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051202';
+import { loadCatalog } from '../api.js?v=202612051234';
+import { addSingle } from '../cart.js?v=202612051234';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051234';
 import { $, $$, esc, rp, renderChrome, productCard, lightbox, toast, thumbOf, params, fatal, lines2br, numLabel,
-  stepperHtml, bindStepper, WORM_HEAD, icon, SIZE } from '../ui.js?v=202612051202';
-import { SEED } from '../seed.js?v=202612051202';
-import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612051202';
+  stepperHtml, bindStepper, WORM_HEAD, icon, SIZE } from '../ui.js?v=202612051234';
+import { SEED } from '../seed.js?v=202612051234';
+import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612051234';
 
 renderChrome('shop', SEED.settings);
 const page = $('#page');
@@ -62,7 +62,7 @@ page.innerHTML = `
           <div class="field-label">Your design</div>
           <div class="cmode" role="radiogroup" aria-label="Your design">
             <label class="choice"><input type="radio" name="cmode" value="describe" checked>
-              <span><b>Draw it for me</b><small>Describe it and we’ll design it.</small></span></label>
+              <span><b>Design it for me</b><small>Describe it and we’ll design it.</small></span></label>
             <label class="choice"><input type="radio" name="cmode" value="file">
               <span><b>I have my design</b><small>Upload it and we’ll print it as is.</small></span></label>
           </div>

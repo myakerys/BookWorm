@@ -1,9 +1,9 @@
 // Staff dashboard: orders, products, bundles & prices, settings, QR code.
-import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612051202';
-import { CONFIG } from '../config.js?v=202612051202';
-import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612051202';
-import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, lines2br } from '../ui.js?v=202612051202';
-import { dontTrackThisBrowser } from '../visit.js?v=202612051202';
+import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612051234';
+import { CONFIG } from '../config.js?v=202612051234';
+import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612051234';
+import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, lines2br } from '../ui.js?v=202612051234';
+import { dontTrackThisBrowser } from '../visit.js?v=202612051234';
 
 const app = $('#app');
 const STATUSES = ['pending', 'confirmed', 'processing', 'completed', 'cancelled'];
@@ -789,16 +789,32 @@ async function drawPlain(c, url, px = 1200) {
 }
 const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 async function drawPoster(c, url) {
+  // the staff page may not have used these fonts yet, so ask for them before drawing
+  await Promise.all(['400 64px Yellowtail', '800 92px "Bricolage Grotesque"', '700 34px "Bricolage Grotesque"'].map(f => document.fonts.load(f).catch(() => {})));
   await document.fonts.ready;
   const x = c.getContext('2d'), W = c.width, H = c.height;
-  // quilt background
-  const colors = [['#f5ddd7', '#e3a3ae'], ['#a9b58c', '#f3eadb'], ['#f5ddd7', '#bf8f7c'], ['#e3a3ae', '#f5ddd7'], ['#f3eadb', '#a9b58c']];
+  // quilt-board background, same as the game board posters: 4 × 5 stitched squares
+  const T = {   // fill, stitch colour
+    blush: ['#f4d6ca', '#dc9c88'], rose: ['#c75470', '#e3889d'], cream: ['#ede7d3', '#b9c08f'],
+    clay: ['#a86a5c', '#d6a394'], grass: ['#78845a', '#cdd3a3'],
+  };
+  const ROWS = [['blush', 'rose'], ['grass', 'cream'], ['blush', 'clay'], ['rose', 'blush'], ['cream', 'grass']];
   const sq = W / 4;
+  let grass = null; try { grass = await loadImg('assets/img/game/grass.jpg?v=2'); } catch { /* plain green */ }
   for (let r = 0; r < Math.ceil(H / sq); r++) for (let k = 0; k < 4; k++) {
-    x.fillStyle = colors[r % 5][(k + r) % 2]; x.fillRect(k * sq, r * sq, sq, sq);
-    x.setLineDash([16, 12]); x.lineWidth = 4; x.strokeStyle = 'rgba(255,255,255,.55)'; x.strokeRect(k * sq + 12, r * sq + 12, sq - 24, sq - 24);
+    const name = ROWS[r % 5][k % 2], [fill, stitch] = T[name], X = k * sq, Y = r * sq;
+    x.fillStyle = fill; x.fillRect(X, Y, sq, sq);
+    if (name === 'grass' && grass) {
+      // crop a square from the grass photo so it isn't stretched
+      const s = Math.min(grass.width, grass.height); x.drawImage(grass, 0, 0, s, s, X, Y, sq, sq);
+    }
+    // soft seam between squares
+    x.strokeStyle = 'rgba(74,29,36,.12)'; x.lineWidth = 3; x.strokeRect(X + 1.5, Y + 1.5, sq - 3, sq - 3);
+    // running stitch
+    x.setLineDash([24, 18]); x.lineCap = 'round'; x.lineWidth = 6; x.strokeStyle = stitch;
+    roundRect(x, X + 20, Y + 20, sq - 40, sq - 40, 6); x.stroke();
+    x.setLineDash([]); x.lineCap = 'butt';
   }
-  x.setLineDash([]);
   // card
   const cx = 110, cy = 150, cw = W - 220, ch = H - 330;
   x.fillStyle = '#4a1d24'; roundRect(x, cx + 14, cy + 14, cw, ch, 36); x.fill();
@@ -807,7 +823,10 @@ async function drawPoster(c, url) {
   x.setLineDash([18, 12]); x.lineWidth = 4; x.strokeStyle = '#e3a3ae'; roundRect(x, cx + 18, cy + 18, cw - 36, ch - 36, 24); x.stroke(); x.setLineDash([]);
   x.fillStyle = '#4a1d24'; x.textAlign = 'center';
   x.font = '800 92px "Bricolage Grotesque", sans-serif'; x.fillText('Scan to order', W / 2, cy + 140);
-  x.font = '400 64px Yellowtail, cursive'; x.fillStyle = '#b4506a'; x.fillText('your bookworm era starts here', W / 2, cy + 222);
+  const tag = 'your bookworm era starts here';
+  let fs = 64; x.font = `400 ${fs}px Yellowtail, cursive`;
+  while (fs > 36 && x.measureText(tag).width > cw - 100) { fs -= 2; x.font = `400 ${fs}px Yellowtail, cursive`; }   // keep it inside the card
+  x.fillStyle = '#b4506a'; x.fillText(tag, W / 2, cy + 222);
   // QR
   const q = await qrMatrix(url), n = q.getModuleCount(), size = 600, cell = Math.floor(size / n), qs = cell * n, qx = (W - qs) / 2, qy = cy + 280;
   x.fillStyle = '#fff'; x.fillRect(qx - 36, qy - 36, qs + 72, qs + 72);
