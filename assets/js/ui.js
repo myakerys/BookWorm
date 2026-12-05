@@ -137,7 +137,7 @@ export const myGameLink = () => findGame().then(g => g?.link || null);
 async function lookUpGame() {
   if (MODE !== 'live') return null;
   const latest = myOrders()[0]?.code || '';   // a new order on this device means new rolls: don't trust the cache
-  try { const c = JSON.parse(sessionStorage.getItem(GAME_KEY)); if (c && c.latest === latest && Date.now() - c.at < 60000) return (gameInfo = c.g); } catch { /* ignore */ }
+  try { const c = JSON.parse(sessionStorage.getItem(GAME_KEY)); if (c && c.latest === latest && Date.now() - c.at < 60000) return (gameInfo = c.g || gameInfo); } catch { /* ignore */ }
   let g = null;
   for (const o of myOrders().slice(0, 5)) {
     try {
@@ -148,7 +148,8 @@ async function lookUpGame() {
     } catch { /* deleted order or game not set up */ }
   }
   try { sessionStorage.setItem(GAME_KEY, JSON.stringify({ at: Date.now(), latest, g })); } catch { /* ignore */ }
-  return (gameInfo = g);
+  return (gameInfo = g || gameInfo);   // keep the board the game page already set
+
 }
 function paintGameBtn() {
   const b = document.getElementById('game-btn');
@@ -164,10 +165,11 @@ function paintGameBtn() {
     : g.n > 0 ? (id ? `Papan hadiah: sisa ${g.n} lemparan` : `Prize board: ${g.n} roll${g.n === 1 ? '' : 's'} left`) : (id ? 'Papan hadiah' : 'Prize board');
   b.setAttribute('aria-label', label); b.title = label;
 }
-// The game page calls this after each roll so the header badge stays right.
-export function setGameRolls(n, ready) {
-  if (!gameInfo) return;
-  gameInfo = { ...gameInfo, n, ready: !!ready };
+// The game page calls this when a prize board opens and after each roll, so the header badge stays right
+// (also when the board was opened from an order link on a device that didn't place the order).
+export function setGameRolls(n, ready, link) {
+  if (!gameInfo && !link) return;
+  gameInfo = { ...(gameInfo || { link }), n, ready: !!ready };
   try { sessionStorage.setItem(GAME_KEY, JSON.stringify({ at: Date.now(), latest: myOrders()[0]?.code || '', g: gameInfo })); } catch { /* ignore */ }
   paintGameBtn();
 }

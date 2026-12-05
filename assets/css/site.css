@@ -563,6 +563,13 @@ details.acc p { margin: 10px 0 0; color: var(--ink-soft); font-size: 15px; }
 .gsvg .ghead image { filter: drop-shadow(3px 4px 0 rgba(43, 13, 19, .35)); }
 @keyframes lurk { 50% { transform: rotate(-5deg) scale(1.04); } }
 .gsvg .ghead.chomp { animation: chomp .26s ease-in-out 4; }
+.gsvg .mg { transition: opacity .3s; }
+.gsvg .mg.anim { transition: transform .9s cubic-bezier(.45, 0, .3, 1), opacity .3s; }
+.gsvg .mg.gone { opacity: 0; }
+.gsvg .mg.moving .ghead { animation: slither .18s ease-in-out infinite alternate; }
+@keyframes slither { from { transform: rotate(-9deg) scaleX(.94); } to { transform: rotate(9deg) scaleX(1.04); } }
+.gsvg .chase { opacity: 0; transition: opacity .4s; }
+.gsvg .chase.show { opacity: 1; }
 @keyframes chomp { 50% { transform: scale(1.32) rotate(7deg); } }
 #piece.anim { transition: transform .22s cubic-bezier(.3, 1.4, .6, 1); }
 #piece.anim.slide { transition: transform .8s ease-in-out; }

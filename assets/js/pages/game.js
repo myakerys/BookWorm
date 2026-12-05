@@ -19,9 +19,19 @@ const funHref = orderQs ? `game.html?${orderQs}&mode=fun` : 'game.html';
 let prizeHref = orderQs ? `game.html?${orderQs}` : null;   // found later from this phone's orders, if any
 const IMG = 'assets/img/game/';
 const PINK = IMG + 'pink-head.png?v=4', GREEN = IMG + 'green-head.png?v=3', MOLEHILL = IMG + 'molehill.png';
-// The just-for-fun board uses this copy of the prize board. Keep it the same as game_jump() in supabase/game.sql.
-const BOARD = { 2: 13, 6: 17, 19: 28, 11: 4, 24: 16, 26: 18, 29: 21 };
+// The just-for-fun board copies the prize board's rules. Keep these the same as supabase/game.sql
+// (game_jump, game_worm, game_step).
+const BOARD = { 2: 13, 6: 17, 19: 28 };   // ladders
+const CHASE = 8;                          // Mean Green sends you back this many squares
 const FUN_KEY = 'bw_fun_pos';
+const isFoot = n => BOARD[n] > n;
+// Mean Green lurks 1–6 squares ahead of you, never on a ladder foot or on 30
+const funWorm = p => { if (p >= 29) return null; const c = Math.min(p + 1 + Math.floor(Math.random() * 6), 29); return isFoot(c) ? c + 1 : c; };
+const stepTo = (land, worm) => {
+  if (land >= 30) return 30;
+  if (land === worm) { const t = Math.max(land - CHASE, 1); return isFoot(t) ? t - 1 : t; }
+  return BOARD[land] ?? land;
+};
 
 const stop = msg => {
   page.innerHTML = `<div class="empty"><img src="${WORM}" alt=""><h2>Hmm.</h2><p>${esc(msg)}</p>
@@ -30,14 +40,17 @@ const stop = msg => {
 };
 let st;
 if (mode === 'prize') { try { st = await api.getGame(code, token); } catch (e) { stop(friendlyError(e)); } }
-else st = { position: Math.min(Math.max(+localStorage.getItem(FUN_KEY) || 1, 1), 29), rolls_left: Infinity, prizes: [], jumps: BOARD, order_cancelled: false };
+else {
+  const p = Math.min(Math.max(+localStorage.getItem(FUN_KEY) || 1, 1), 29);
+  st = { position: p, worm: funWorm(p), rolls_left: Infinity, prizes: [], jumps: BOARD, order_cancelled: false };
+}
 
 // just-for-fun dice, rolled in the browser
 function funRoll() {
-  const roll = 1 + Math.floor(Math.random() * 6), from = st.position, landed = Math.min(from + roll, 30);
-  const to = BOARD[landed] ?? landed, won = to >= 30, next = won ? 1 : to;
+  const roll = 1 + Math.floor(Math.random() * 6), from = st.position, landed = Math.min(from + roll, 30), worm = st.worm;
+  const to = stepTo(landed, worm), won = to >= 30, next = won ? 1 : to;
   try { localStorage.setItem(FUN_KEY, next); } catch { /* private mode */ }
-  return { roll, from, landed, to, won, prize: null, state: { position: next } };
+  return { roll, from, landed, to, won, prize: null, worm_was: worm, caught: landed < 30 && landed === worm, state: { position: next, worm: funWorm(next) } };
 }
 const rollDice = mode === 'prize' ? () => api.rollDice(code, token) : async () => funRoll();
 
@@ -46,6 +59,13 @@ const rollDice = mode === 'prize' ? () => api.rollDice(code, token) : async () =
 const BADDIE = 'Mean Green';
 const LINES = {
   start: { en: [`Tap the button to throw the dice. Watch out for ${BADDIE}!`], id: [`Tekan tombolnya untuk lempar dadu. Awas ${BADDIE}!`] },
+  where: { en: [`${BADDIE} is lurking on square {w}.`], id: [`${BADDIE} mengintai di kotak {w}.`] },
+  lurk: {
+    en: [`${BADDIE} slithers over to square {w}…`, `${BADDIE} is sneaking after you. Now he’s on square {w}!`,
+      `Psst… ${BADDIE} just moved to square {w}.`, `${BADDIE} wiggles to square {w}. Don’t land there!`],
+    id: [`${BADDIE} merayap ke kotak {w}…`, `${BADDIE} diam-diam mengikutimu. Sekarang dia di kotak {w}!`,
+      `Psst… ${BADDIE} baru pindah ke kotak {w}.`, `${BADDIE} menggeliat ke kotak {w}. Jangan mendarat di situ!`],
+  },
   roll: {
     en: ['You rolled a {n}!', 'A {n}! Wiggle wiggle…', '{n}! Off you go.', 'The dice says {n}.'],
     id: ['Kamu dapat {n}!', 'Angka {n}! Ayo merayap…', '{n}! Gas jalan.', 'Kata dadunya: {n}.'],
@@ -65,10 +85,9 @@ const LINES = {
       `Glek. Salah kotak! ${BADDIE} mengejarmu sampai kotak {to}.`],
   },
   plain: {
-    en: ['Square {to}. Safe… for now.', 'Square {to}. The coast is clear.', 'Square {to}. Keep wiggling!', `Square {to}. No ${BADDIE} in sight.`],
-    id: ['Kotak {to}. Aman… untuk sekarang.', 'Kotak {to}. Situasi aman.', 'Kotak {to}. Terus merayap!', `Kotak {to}. ${BADDIE} tidak kelihatan.`],
+    en: ['Square {to}. Safe… for now.', 'Square {to}. Phew, missed him!', 'Square {to}. Keep wiggling!'],
+    id: ['Kotak {to}. Aman… untuk sekarang.', 'Kotak {to}. Fiuh, lolos!', 'Kotak {to}. Terus merayap!'],
   },
-  near: { en: [`Careful… ${BADDIE} is lurking nearby.`], id: [`Hati-hati… ${BADDIE} mengintai di dekat sini.`] },
   win: { en: [`YOU MADE IT! Square 30! ${BADDIE} can’t reach you up here.`], id: [`KAMU BERHASIL! Kotak 30! ${BADDIE} tidak bisa menyusul ke sini.`] },
   code: { en: ['Your free bookmark code is below.'], id: ['Kode pembatas buku gratismu ada di bawah.'] },
   funwin: { en: ['This was a just-for-fun round, so no prize this time. Order a bookmark to play the prize board!'], id: ['Ini ronde santai, jadi belum ada hadiah. Pesan pembatas buku untuk main di papan hadiah!'] },
@@ -126,6 +145,7 @@ const SFX = {
   ladder: () => [392, 494, 587, 784, 988].forEach((f, i) => tone(f, i * .09, .2, { type: 'triangle', vol: .1 })),
   chomp: () => { tone(130, 0, .16, { type: 'triangle', vol: .22, to: 75 }); tone(125, .2, .16, { type: 'triangle', vol: .22, to: 70 }); tone(620, .42, .6, { vol: .09, to: 120 }); },
   pop: () => tone(240, 0, .14, { vol: .13, to: 700 }),
+  slither: () => { for (let i = 0; i < 4; i++) noise(i * .2, .22, .06, 500 + i * 60, .7); tone(160, 0, .8, { vol: .04, to: 120 }); },
   win: () => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * .13, .26, { type: 'triangle', vol: .12 })); [1319, 1568, 2093].forEach((f, i) => tone(f, .85 + i * .08, .35, { vol: .045 })); },
 };
 
@@ -136,7 +156,7 @@ const cell = n => {
   return { r, c, x: (c + 0.5) * S, y: (ROWS - 1 - r + 0.5) * S };
 };
 const jumps = Object.entries(st.jumps || {}).map(([a, b]) => [+a, +b]);
-const ladders = jumps.filter(([a, b]) => b > a), worms = jumps.filter(([a, b]) => b < a);
+const ladders = jumps.filter(([a, b]) => b > a);
 const used = new Set(jumps.flat());
 const PALETTE = [['blush', 'rose'], ['cream', 'sage'], ['blush', 'clay'], ['cream', 'rose'], ['blush', 'sage'], ['cream', 'clay']];
 
@@ -164,13 +184,12 @@ function ladderSvg([from, to]) {
   }
   return `<g class="ladder">${hole(a.x, a.y + 26)}${shadow}${rails(4, 'rail-shadow')}${rungs}${rails(0, 'rail')}</g>`;
 }
-// Green worm: a dotted tunnel from its square down to where you pop out.
-function tunnelSvg([head, tail]) {
-  const h = cell(head), t = cell(tail);
+// When Mean Green catches you: a dotted tunnel from his square down to the hole you pop out of.
+function chasePath(from, to) {
+  const h = cell(from), t = cell(to);
   const mx = (h.x + t.x) / 2 + (t.y - h.y) * .18, my = (h.y + t.y) / 2 - (t.x - h.x) * .18;
-  return `<path class="tunnel" d="M${h.x} ${h.y + 20} Q${mx} ${my} ${t.x} ${t.y + 22}"/>${hole(t.x, t.y + 24, .8)}`;
+  return `M${h.x} ${h.y + 20} Q${mx} ${my} ${t.x} ${t.y + 22}`;
 }
-const wormHead = ([head]) => { const h = cell(head); return `<g class="ghead" id="gh-${head}"><image href="${GREEN}" x="${h.x - 37}" y="${h.y - 50}" width="74" height="103"/></g>`; };
 const decos = [8, 27].filter(n => !used.has(n));
 const deco = n => { const p = cell(n); return `<image href="${MOLEHILL}" x="${p.x - 34}" y="${p.y + 16}" width="68" height="20" opacity=".95"/>`; };
 
@@ -198,16 +217,16 @@ page.innerHTML = `
       <div class="gboard" aria-hidden="true">${squaresHtml()}</div>
       <svg class="gsvg" viewBox="0 0 ${COLS * S} ${ROWS * S}" aria-hidden="true">
         ${decos.map(deco).join('')}
-        ${worms.map(tunnelSvg).join('')}
+        <g id="chase" class="chase"><path class="tunnel" id="chase-path" d=""/><g id="chase-hole"></g></g>
         ${ladders.map(ladderSvg).join('')}
-        ${worms.map(wormHead).join('')}
+        <g id="mg" class="mg"><g class="ghead" id="mghead"><image href="${GREEN}" x="-37" y="-50" width="74" height="103"/></g></g>
         <g id="piece"><g class="pc"><ellipse cx="0" cy="16" rx="22" ry="6" fill="rgba(43,13,19,.3)"/><image href="${PINK}" x="-22" y="-46" width="44" height="62"/></g></g>
       </svg>
       <div class="die-stage" id="stage" aria-hidden="true"><div class="die-shadow" id="dshadow"></div>
         <div class="cube" id="cube">${[1, 2, 3, 4, 5, 6].map(v => `<div class="face" style="transform:${FACES[v]} translateZ(calc(var(--d) / 2))">${faceHtml(v)}</div>`).join('')}</div></div>
     </div>
     <aside class="game-panel patch white">
-      <button class="sound-btn" type="button" id="sound" data-noi18n></button>
+      <button class="sound-btn" type="button" id="sound"></button>
       <div class="dice" id="dice" aria-hidden="true">${'<i></i>'.repeat(9)}</div>
       <p class="rolls" id="rolls"></p>
       <button class="btn block" type="button" id="roll">Roll the dice</button>
@@ -217,14 +236,14 @@ page.innerHTML = `
         <ul class="howto">${mode === 'prize' ? `
           <li>Every bookmark you order gives you one roll.</li>
           <li>Yellow ladder: climb up!</li>
-          <li>Mean Green, the big green worm: run! He chases you down his tunnel.</li>
+          <li>Mean Green moves after every roll, always lurking somewhere ahead. Land on his square and he chases you back 8 squares!</li>
           <li>Reach square 30 to win a free bookmark code.</li>
           <li>The code works once your payment is confirmed.</li>
           <li>All orders from your WhatsApp number share this board.</li>
           <li>Want to practise? “Play for fun” has unlimited rolls, but no prizes.</li>` : `
           <li>Roll as much as you like. This board is just for fun, so there are no prizes.</li>
           <li>Yellow ladder: climb up!</li>
-          <li>Mean Green, the big green worm: run! He chases you down his tunnel.</li>
+          <li>Mean Green moves after every roll, always lurking somewhere ahead. Land on his square and he chases you back 8 squares!</li>
           <li>Want a prize? Every bookmark you order gives you one roll on the prize board.</li>`}
         </ul></details>
     </aside>
@@ -235,9 +254,21 @@ const stage = $('#stage'), cube = $('#cube'), dshadow = $('#dshadow'), soundBtn 
 let pos = st.position, busy = false;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, calm ? Math.min(ms, 120) : ms));
+const mg = $('#mg');
+let wormAt = st.worm ?? null;
+// Mean Green to a square (null = nothing left ahead of you, so he hides)
+const placeWorm = async (w, move) => {
+  wormAt = w ?? null;
+  mg.classList.toggle('gone', wormAt == null);
+  if (wormAt == null) return;
+  const p = cell(wormAt);
+  mg.classList.toggle('moving', !!move);
+  mg.style.transform = `translate(${p.x}px, ${p.y}px)`;
+  if (move) { SFX.slither(); await wait(950); mg.classList.remove('moving'); }
+};
 const place = (n, slow) => {
   const p = cell(Math.min(Math.max(n, 1), LAST));
-  const cower = worms.some(([h]) => h === n) ? [-30, 22] : [0, -4];   // next to the green worm, not under it
+  const cower = n === wormAt ? [-30, 22] : [0, -4];   // next to Mean Green, not under him
   piece.classList.toggle('slide', !!slow);
   piece.style.transform = `translate(${p.x + cower[0]}px, ${p.y + cower[1]}px)`;
   board.setAttribute('aria-label', `Board: your worm is on square ${n}`);
@@ -245,8 +276,8 @@ const place = (n, slow) => {
 const face = v => [...dice.children].forEach((i, k) => i.classList.toggle('on', PIPS[v].includes(k)));
 const say = parts => { msgEl.innerHTML = parts.filter(Boolean).map(t => `<span>${esc(t)}</span>`).join(' '); };
 const soundLabel = () => {
-  const id = lang() === 'id';
-  soundBtn.innerHTML = `${soundOn ? '🔊' : '🔇'}<span class="sr">${soundOn ? (id ? 'Matikan suara' : 'Turn sound off') : (id ? 'Nyalakan suara' : 'Turn sound on')}</span>`;
+  // English here; the language layer translates it (also when the language is switched later)
+  soundBtn.innerHTML = `${soundOn ? '🔊' : '🔇'}<span class="sr">${soundOn ? 'Turn sound off' : 'Turn sound on'}</span>`;
   soundBtn.setAttribute('aria-pressed', String(soundOn));
 };
 soundBtn.addEventListener('click', () => { soundOn = !soundOn; localStorage.setItem('bw_sound', soundOn ? 'on' : 'off'); soundLabel(); if (soundOn) SFX.pop(); });
@@ -297,7 +328,10 @@ async function throwDie(v) {
 }
 const hideDie = () => stage.classList.remove('show');
 
-face(6); place(pos); panel(); soundLabel();
+placeWorm(wormAt); face(6); place(pos); panel(); soundLabel();
+const badge = () => { if (mode === 'prize' && !st.order_cancelled) setGameRolls(st.rolls_left, st.prizes.some(z => z.status === 'ready'), prizeHref); };
+badge();   // header dice button shows this board, even on a device that didn't place the order
+requestAnimationFrame(() => requestAnimationFrame(() => mg.classList.add('anim')));
 // on the fun board, point the prize tab at this phone's prize board if it has one
 if (!prizeHref) myGameLink().then(link => {
   if (!link) return;
@@ -307,7 +341,7 @@ if (!prizeHref) myGameLink().then(link => {
 requestAnimationFrame(() => requestAnimationFrame(() => piece.classList.add('anim')));   // no slide-in on first paint
 if (st.order_cancelled) say([line('cancelled')]);
 else if (!st.rolls_left) say([line('empty')]);
-else say([line('start')]);
+else say([line('start'), wormAt ? line('where', { w: wormAt }) : '']);
 
 rollBtn.addEventListener('click', async () => {
   if (busy || !st.rolls_left) return;
@@ -336,22 +370,31 @@ rollBtn.addEventListener('click', async () => {
   if (res.to > res.landed) {
     say([rolled, line('ladder', { to: res.to })]); SFX.ladder(); await wait(300);
     place(res.to, true); await wait(850);
-  } else if (res.to < res.landed) {
-    const head = $(`#gh-${res.landed}`);
-    head?.classList.add('chomp'); piece.classList.add('scared'); SFX.chomp();
+  } else if (res.caught ?? res.to < res.landed) {
+    const head = $('#mghead'), chase = $('#chase');
+    head.classList.add('chomp'); piece.classList.add('scared'); SFX.chomp();
     say([rolled, line('worm', { to: res.to })]);
     await wait(700);
+    $('#chase-path').setAttribute('d', chasePath(res.landed, res.to));
+    const t = cell(res.to); $('#chase-hole').innerHTML = hole(t.x, t.y + 24, .8);
+    chase.classList.add('show');
     piece.classList.add('under'); await wait(320);       // dives into the tunnel…
     piece.classList.remove('anim'); place(res.to); piece.getBoundingClientRect();
     await wait(380);
     piece.classList.add('anim'); piece.classList.remove('under', 'scared'); SFX.pop();   // …and pops out
-    head?.classList.remove('chomp');
-    await wait(400);
+    head.classList.remove('chomp');
+    await wait(600);
+    chase.classList.remove('show');
   } else if (!res.won) {
-    const danger = worms.some(([h]) => h > res.to && h <= res.to + 6);
-    say([rolled, line('plain', { to: res.to }, danger ? BADDIE : null), danger ? line('near') : '']);   // no "not in sight" next to "lurking nearby"
+    say([rolled, line('plain', { to: res.to })]);
   }
   st = { ...st, ...res.state };
+  // Mean Green moves after every roll (after a win he waits on the new board)
+  if (!res.won && st.worm != null && st.worm !== wormAt) {
+    await wait(250);
+    say([...[...msgEl.children].map(s => s.textContent), line('lurk', { w: st.worm })]);
+    await placeWorm(st.worm, true);
+  } else if (!res.won) placeWorm(st.worm);
   if (res.won) {
     const after = mode === 'prize' ? line('code') : line('funwin');
     say([line('win'), after]); SFX.win();
@@ -362,9 +405,10 @@ rollBtn.addEventListener('click', async () => {
     board.classList.remove('won');
     place(1, true); pos = 1;
     await wait(900);
-    say([line('win'), after, line('again')]);
+    await placeWorm(st.worm, true);
+    say([line('win'), after, line('again'), st.worm ? line('where', { w: st.worm }) : '']);
   } else pos = res.to;
   busy = false; panel();
-  if (mode === 'prize') setGameRolls(st.rolls_left, st.prizes.some(z => z.status === 'ready'));
+  badge();
   if (!st.rolls_left) { await wait(1200); if (!busy) say([...[...msgEl.children].map(s => s.textContent), line('empty')]); }
 });
