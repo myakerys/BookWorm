@@ -1,10 +1,10 @@
 // Shared UI: header/footer, formatting, cards, toast, zoom lightbox, design picker.
-import { MODE, loadCatalog, api, myOrders } from './api.js?v=202612051438';
-import { SEED } from './seed.js?v=202612051438';
-import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612051438';
-import { startI18n, lang } from './i18n.js?v=202612051438';
-import { track, rememberRef } from './visit.js?v=202612051438';
-import { startLurker } from './lurker.js?v=202612051438';
+import { MODE, loadCatalog, api, myOrders } from './api.js?v=202612052158';
+import { SEED } from './seed.js?v=202612052158';
+import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612052158';
+import { startI18n, lang } from './i18n.js?v=202612052158';
+import { track, rememberRef } from './visit.js?v=202612052158';
+import { startLurker } from './lurker.js?v=202612052158';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -46,9 +46,19 @@ export function renderChrome(active, settings) {
     head.innerHTML = `
       ${MODE === 'preview' ? '<div class="demo-banner"><b>Preview mode</b>: orders stay on this device until the database is connected (see SETUP.md).</div>' : ''}
       <div class="announce" id="announce">${esc(s.announcement || '')}<span class="cd" data-countdown hidden></span></div>
-      <header class="site-header">
+      <header class="site-header${document.getElementById('q') ? ' own-search' : ''}">
         <div class="wrap">
           <a class="logo" href="./" aria-label="Bookworm home"><img src="${WORM_HEAD}" alt=""><span>bookworm</span></a>
+          <!-- Big screens: always showing in the gap after the logo. Small screens: drops down under the header from the search button. -->
+          <form class="hsearch" id="hsearch" action="shop.html" method="get" role="search">
+            <div class="hs-in">
+              <span class="hs-icon">${icon.search}</span>
+              <input type="search" name="q" placeholder="Search books, authors or numbers" aria-label="Search" autocomplete="off" enterkeyhint="search" required
+                role="combobox" aria-autocomplete="list" aria-controls="suggest" aria-expanded="false">
+              <button class="btn sm" type="submit">Search</button>
+              <div class="suggest" id="suggest" role="listbox" aria-label="Suggestions" hidden></div>
+            </div>
+          </form>
           <nav class="nav" aria-label="Main">
             <a href="shop.html" ${active === 'shop' ? 'aria-current="page"' : ''}>Shop</a>
             <a href="shop.html?c=bundles" ${active === 'bundles' ? 'aria-current="page"' : ''}>Bundles</a>
@@ -60,14 +70,6 @@ export function renderChrome(active, settings) {
           <a class="hbtn gamebtn" id="game-btn" href="game.html" aria-label="Play the Bookworm game">${icon.dice}<span class="gcount" id="game-count"></span></a>
           <a class="cartbtn" href="cart.html" aria-label="Cart">${icon.bag}<span class="count" id="cart-count" data-n="0">0</span></a>
         </div>
-        <form class="hsearch" id="hsearch" action="shop.html" method="get" role="search" hidden>
-          <div class="wrap">
-            <input type="search" name="q" placeholder="Search books, authors or numbers" aria-label="Search" autocomplete="off" enterkeyhint="search" required
-              role="combobox" aria-autocomplete="list" aria-controls="suggest" aria-expanded="false">
-            <button class="btn sm" type="submit">Search</button>
-            <div class="suggest" id="suggest" role="listbox" aria-label="Suggestions" hidden></div>
-          </div>
-        </form>
       </header>${orderBar(active)}`;
   }
   const foot = document.getElementById('site-footer');
@@ -118,9 +120,9 @@ export function renderChrome(active, settings) {
       const own = document.getElementById('q');
       if (own) { own.scrollIntoView({ block: 'center', behavior: 'smooth' }); own.focus({ preventScroll: true }); return; }
       const f = document.getElementById('hsearch'), btn = document.getElementById('search-btn');
-      f.hidden = !f.hidden;
-      btn.setAttribute('aria-expanded', String(!f.hidden));
-      if (!f.hidden) { f.querySelector('input').focus(); headerCatalog(); } else sugClose();
+      const open = f.classList.toggle('open');
+      btn.setAttribute('aria-expanded', String(open));
+      if (open) { f.querySelector('input').focus(); headerCatalog(); } else sugClose();
     });
     document.addEventListener('input', e => { if (e.target.matches('#hsearch input')) sugShow(e.target.value); });
     document.addEventListener('focusin', e => { if (e.target.matches('#hsearch input') && e.target.value.trim()) sugShow(e.target.value); });
@@ -135,7 +137,7 @@ export function renderChrome(active, settings) {
       }
       if (e.key === 'Escape') {
         if (sugClose()) return;   // first Escape closes the suggestions, the second the search bar
-        if (f && !f.hidden) { f.hidden = true; document.getElementById('search-btn')?.setAttribute('aria-expanded', 'false'); }
+        if (f?.classList.contains('open')) { f.classList.remove('open'); document.getElementById('search-btn')?.setAttribute('aria-expanded', 'false'); }
       }
     });
   }

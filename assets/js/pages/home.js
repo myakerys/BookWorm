@@ -1,12 +1,15 @@
-import { loadCatalog } from '../api.js?v=202612051438';
-import { addSingle } from '../cart.js?v=202612051438';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612051438';
-import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, lines2br } from '../ui.js?v=202612051438';
-import { SEED } from '../seed.js?v=202612051438';
+import { loadCatalog } from '../api.js?v=202612052158';
+import { addSingle } from '../cart.js?v=202612052158';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612052158';
+import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, lines2br } from '../ui.js?v=202612052158';
+import { SEED } from '../seed.js?v=202612052158';
+import { lang } from '../i18n.js?v=202612052158';
+import { SFX, audio, soundOn, setSound } from '../sfx.js?v=202612052158';
 
 renderChrome('home', SEED.settings);
 drawBoard();
 addEventListener('resize', debounce(drawBoard, 150));
+arcade();
 
 const cat = await loadCatalog().catch(() => SEED);
 const idx = indexCatalog(cat);
@@ -45,7 +48,7 @@ $('#featured').innerHTML = live.map(d => productCard(d, cat, { add: s.store_open
 $('#bundle-list').innerHTML = cat.bundles.filter(b => b.available).map(b => bundleCard(b, cat, x => bundleRegular(x, idx))).join('');
 $('#about-text').innerHTML = lines2br(s.about || '');
 $('#step4').innerHTML = `${esc(s.pickup_label)}${s.pickup_detail ? ' (' + esc(s.pickup_detail) + ')' : ''}${s.delivery_enabled ? ',<br>or delivered around UB.' : '.'}`;
-if (s.instagram) { const a = $('#ig-link'); a.href = `https://instagram.com/${encodeURIComponent(s.instagram)}`; a.textContent = '@' + s.instagram; }
+if (s.instagram) for (const a of document.querySelectorAll('#ig-link, #games-ig')) { a.href = `https://instagram.com/${encodeURIComponent(s.instagram)}`; a.textContent = '@' + s.instagram; }
 renderChrome('home', s);
 
 document.addEventListener('click', e => {
@@ -58,6 +61,87 @@ document.addEventListener('click', e => {
     toast(`<b>${esc(d.title)}</b> added · ${rp(idx.category[d.category].price)}`, { img: thumbOf(d), action: { href: 'cart.html', label: 'View cart' } });
   }
 });
+
+/* ---------- games banner: a tiny tap-to-roll teaser for the Mean Green board ----------
+   8 squares, the pink worm starts on 1 and Mean Green lurks 1–3 squares ahead. Land on him and you go back to 1.
+   Reach the flag and the "Play the full game" button starts bouncing. Nothing is saved: it's just a taste. */
+function arcade() {
+  const dice = document.getElementById('arc-dice');
+  if (!dice) return;
+  const pink = $('#arc-pink'), green = $('#arc-green'), msg = $('#arc-msg'), go = $('#arc-go');
+  const GOAL = 8;
+  const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  const LINES = {
+    start: { en: ['Psst. Tap the dice and run from Mean Green!'], id: ['Psst. Tap dadunya dan kabur dari Mean Green!'] },
+    rolled: { en: ['A {n}! Hop hop hop…', '{n}! Wiggle wiggle…', 'You rolled a {n}!'], id: ['Dapat {n}! Lompat lompat…', '{n}! Geal-geol…', 'Kamu dapat {n}!'] },
+    safe: {
+      en: ['Phew, safe! Mean Green sneaks ahead…', 'He’s lurking up ahead. Roll again!', 'Missed you! Mean Green is not happy.'],
+      id: ['Fiuh, aman! Mean Green menyelinap ke depan…', 'Dia mengintai di depan. Lempar lagi!', 'Meleset! Mean Green kesal.'],
+    },
+    chomp: {
+      en: ['CHOMP! Mean Green got you. Back to square 1!', 'AAAH! Almost eaten! You ran all the way back.'],
+      id: ['NYAM! Mean Green menangkapmu. Balik ke kotak 1!', 'AAAH! Hampir dimakan! Kamu lari balik ke awal.'],
+    },
+    win: {
+      en: ['You made it! The real board has 30 squares and a free bookmark at the end.'],
+      id: ['Berhasil! Papan aslinya ada 30 kotak, dan pembatas gratis di ujungnya.'],
+    },
+  };
+  let last = ['start', 0, 0];
+  const say = (key, n = 0, pickIdx = Math.floor(Math.random() * 9)) => {
+    last = [key, n, pickIdx];
+    const list = LINES[key][lang()];
+    msg.textContent = list[pickIdx % list.length].replace('{n}', n);
+  };
+  const put = (el, sq) => el.style.setProperty('--at', sq);
+  const face = v => [...dice.querySelectorAll('i')].forEach((p, k) => p.classList.toggle('on', PIPS[v].includes(k)));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const replay = (el, cls) => { el.classList.remove('pop', 'chomp', 'hop'); void el.offsetWidth; el.classList.add(cls); };
+
+  let at = 1, mg = 4, busy = false;
+  function moveGreen() {
+    if (at >= GOAL - 1) { mg = 0; green.classList.add('gone'); return; }   // no room ahead: he hides
+    mg = Math.min(GOAL - 1, at + 1 + Math.floor(Math.random() * 3));
+    put(green, mg); green.classList.remove('gone'); replay(green, 'pop'); SFX.pop();
+  }
+  put(pink, at); put(green, mg); say('start');
+  // sound on/off, shared with the game page (English here; the language layer translates the hidden label)
+  const soundBtn = $('#arc-sound');
+  const soundLabel = () => {
+    soundBtn.innerHTML = `${soundOn() ? '🔊' : '🔇'}<span class="sr">${soundOn() ? 'Turn sound off' : 'Turn sound on'}</span>`;
+    soundBtn.setAttribute('aria-pressed', String(soundOn()));
+  };
+  soundLabel();
+  soundBtn.addEventListener('click', () => { setSound(!soundOn()); if (soundOn()) SFX.pop(); });
+  addEventListener('sound:change', soundLabel);
+  document.addEventListener('click', e => { if (e.target.closest('[data-lang]')) setTimeout(() => say(...last)); });   // follow the language button
+
+  dice.addEventListener('click', async () => {
+    if (busy) return;
+    busy = true;
+    dice.classList.add('rolled');
+    if (at >= GOAL) { at = 1; put(pink, 1); go.classList.remove('nudge'); moveGreen(); }   // play again
+    audio(); SFX.rattle();   // the tap unlocks sound
+    dice.classList.add('spin');
+    let k = 0;
+    const spin = setInterval(() => face(1 + (k++ % 6)), 70);
+    await wait(650);
+    clearInterval(spin); dice.classList.remove('spin'); SFX.clack();
+    const n = 1 + Math.floor(Math.random() * 6);
+    face(n); say('rolled', n);
+    for (let i = 0; i < n && at < GOAL; i++) { at++; put(pink, at); replay(pink, 'hop'); SFX.hop(i); await wait(240); }
+    await wait(250);
+    if (at >= GOAL) { say('win'); SFX.win(); go.classList.add('nudge'); green.classList.add('gone'); }
+    else if (at === mg) {
+      say('chomp'); SFX.chomp(); replay(green, 'chomp'); pink.classList.add('scared');
+      await wait(900);
+      pink.classList.remove('scared'); pink.classList.add('slide'); at = 1; put(pink, 1); SFX.slither();
+      await wait(650);
+      pink.classList.remove('slide'); moveGreen();
+    } else { say('safe'); moveGreen(); }
+    busy = false;
+  });
+}
 
 function drawBoard() {
   const board = document.getElementById('board');
