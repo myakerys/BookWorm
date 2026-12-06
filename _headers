@@ -1,0 +1,12 @@
+# How long phones may keep files without asking the server again (read by Cloudflare, not shown on the site).
+# Scripts and styles carry a version (?v=...) that tools/stamp.ps1 changes on every edit, so they can be kept for a year:
+# an edited file gets a new address and is downloaded fresh. Pictures and sounds have no version, so they're kept
+# for a day and then quietly refreshed in the background.
+/assets/js/*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/css/*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/img/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/assets/sfx/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
