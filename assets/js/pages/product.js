@@ -1,11 +1,11 @@
-import { loadCatalog, myOrders } from '../api.js?v=202612062304';
-import { lang } from '../i18n.js?v=202612062304';
-import { addSingle, singleQty } from '../cart.js?v=202612062304';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612062304';
+import { loadCatalog, myOrders } from '../api.js?v=202612062308';
+import { lang } from '../i18n.js?v=202612062308';
+import { addSingle, singleQty } from '../cart.js?v=202612062308';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612062308';
 import { $, $$, esc, rp, renderChrome, productCard, lightbox, toast, thumbOf, params, fatal, lines2br, numLabel,
-  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, SIZE, rollNote } from '../ui.js?v=202612062304';
-import { SEED } from '../seed.js?v=202612062304';
-import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612062304';
+  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, SIZE, rollNote } from '../ui.js?v=202612062308';
+import { SEED } from '../seed.js?v=202612062308';
+import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612062308';
 
 renderChrome('shop', SEED.settings);
 const page = $('#page');

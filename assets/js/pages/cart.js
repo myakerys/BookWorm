@@ -1,9 +1,9 @@
-import { loadCatalog } from '../api.js?v=202612062304';
-import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, pickedLines, setPicked } from '../cart.js?v=202612062304';
-import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612062304';
-import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, IDEA_HEAD, paintCountdown, icon } from '../ui.js?v=202612062304';
-import { SEED } from '../seed.js?v=202612062304';
-import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612062304';
+import { loadCatalog } from '../api.js?v=202612062308';
+import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, pickedLines, setPicked } from '../cart.js?v=202612062308';
+import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612062308';
+import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, IDEA_HEAD, paintCountdown, icon } from '../ui.js?v=202612062308';
+import { SEED } from '../seed.js?v=202612062308';
+import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612062308';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');

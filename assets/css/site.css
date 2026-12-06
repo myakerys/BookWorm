@@ -276,7 +276,13 @@ h3 { font-size: 21px; letter-spacing: -0.02em; }
 
 /* ---------- home: games banner (dark arcade band with a tap-to-roll teaser) ---------- */
 .arcade { position: relative; overflow: hidden; padding: 60px 0 28px; color: #fff; border-block: 2px solid var(--ink);
-  background: repeating-conic-gradient(rgba(255, 255, 255, .045) 0 25%, transparent 0 50%) 0 0 / 64px 64px, var(--ink); }
+  background: var(--ink); }
+/* the checkers drift slowly down and to the right (one tile every 8s); still for people who turn motion off */
+.arcade::before { content: ""; position: absolute; inset: -64px 0 0 -64px; pointer-events: none;
+  background: repeating-conic-gradient(rgba(255, 255, 255, .045) 0 25%, transparent 0 50%) 0 0 / 64px 64px;
+  animation: arcdrift 8s linear infinite; will-change: transform; }
+@keyframes arcdrift { to { transform: translate(64px, 64px); } }
+.arcade > .wrap { position: relative; z-index: 1; }
 .arc-in { display: grid; gap: 34px; align-items: center; }
 @media (min-width: 900px) { .arc-in { grid-template-columns: 1fr 1.05fr; gap: 56px; } }
 .badge-new { display: inline-block; padding: 3px 11px; border-radius: 999px; background: #d8c441; color: var(--ink); border: 2px solid var(--ink); font-weight: 800; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; transform: rotate(-3deg); }
