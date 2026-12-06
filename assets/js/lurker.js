@@ -4,7 +4,7 @@
 // like it does in the game. Tap it and it gets a fright ("!!") and dives away.
 // Just for fun: it never stays long and keeps away from checkout, the game and the staff page.
 
-import { lang } from './i18n.js?v=202612062308';
+import { lang } from './i18n.js?v=202612062323';
 
 const HEAD = 'assets/img/game/green-head.webp';
 // small pointing hand in the site's colours (cream fill, dark-brown outline), instead of the yellow emoji

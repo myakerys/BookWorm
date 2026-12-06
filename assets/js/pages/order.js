@@ -1,10 +1,10 @@
-import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612062308';
-import { orderText } from '../pricing.js?v=202612062308';
-import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD } from '../ui.js?v=202612062308';
-import { SEED } from '../seed.js?v=202612062308';
-import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612062308';
-import { celebrate } from '../celebrate.js?v=202612062308';
-import { inviteLink, track } from '../visit.js?v=202612062308';
+import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612062323';
+import { orderText } from '../pricing.js?v=202612062323';
+import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD } from '../ui.js?v=202612062323';
+import { SEED } from '../seed.js?v=202612062323';
+import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612062323';
+import { celebrate } from '../celebrate.js?v=202612062323';
+import { inviteLink, track } from '../visit.js?v=202612062323';
 
 // The Bookworm board card: a yellow ladder like the ones on the board, out of its hole, with a gold sparkle at the top (the prize).
 const LADDER = (() => {
