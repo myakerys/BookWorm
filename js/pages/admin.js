@@ -1,15 +1,15 @@
 // Staff dashboard: orders, products, bundles & prices, settings, QR code.
-import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612052158';
-import { CONFIG } from '../config.js?v=202612052158';
-import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612052158';
-import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612052158';
-import { dontTrackThisBrowser } from '../visit.js?v=202612052158';
+import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612070215';
+import { CONFIG } from '../config.js?v=202612070215';
+import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612070215';
+import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612070215';
+import { dontTrackThisBrowser } from '../visit.js?v=202612070215';
 
 const app = $('#app');
 const STATUSES = ['pending', 'confirmed', 'processing', 'completed', 'cancelled'];
 const PAY = { unpaid: 'Unpaid', proof_submitted: 'Proof to check', paid: 'Paid', rejected: 'Proof rejected', refunded: 'Refunded' };
 const A = api.admin;
-let user, cat, idx, orders = [], tab = sessionStorage.getItem('bw_admin_tab') || 'orders';
+let user, me = null, cat, idx, orders = [], tab = sessionStorage.getItem('bw_admin_tab') || 'orders';
 const seen = new Set(JSON.parse(localStorage.getItem('bw_admin_seen') || '[]'));
 const f = { q: '', status: 'open', pay: 'all' };
 
@@ -21,6 +21,7 @@ async function start() {
   try { user = await A.session(); } catch (e) { console.error(e); user = null; }
   if (!user || user.notAdmin) return login(user?.notAdmin ? `${user.email} is not an admin. Ask the owner to add you (SETUP.md, step 4).` : '');
   dontTrackThisBrowser();   // staff visits to the shop don't count in Stats
+  try { me = await A.me(); } catch (e) { console.warn('names need supabase/team.sql', e); me = null; }
   try {
     cat = await loadCatalog({ fresh: true, raw: true }); idx = indexCatalog(cat);
   } catch (e) { app.innerHTML = `<p class="form-error wrap">${esc(friendlyError(e))}</p>`; return; }
@@ -65,13 +66,13 @@ function shell() {
     <div class="a-top"><div class="wrap">
       <a class="logo" href="./" target="_blank" rel="noopener"><img src="${WORM_HEAD}" alt=""><span>bookworm</span></a>
       <span class="pill pink" style="font-size:12px">Staff</span>
-      <span class="who">${esc(user.email || '')}</span>
+      <span class="who" id="who">${esc(me?.name || user.email || '')}</span>
       <button class="btn sm alt" type="button" id="out">Sign out</button>
     </div></div>
     ${MODE === 'preview' ? '<div class="demo-banner"><b>Preview mode</b>: you’re seeing orders placed in this browser only.</div>' : ''}
     <div class="wrap">
       <nav class="a-tabs" role="tablist">
-        ${[['orders', 'Orders'], ['pickup', 'Pick-up list'], ['rewards', 'Rewards'], ['stats', 'Stats'], ['products', 'Products'], ['bundles', 'Bundles & prices'], ['settings', 'Shop settings'], ['qr', 'QR code']]
+        ${[['orders', 'Orders'], ['pickup', 'Pick-up list'], ['rewards', 'Rewards'], ['stats', 'Stats'], ['visits', 'Visits'], ['products', 'Products'], ['bundles', 'Bundles & prices'], ['settings', 'Shop settings'], ['log', 'Team & changes'], ['qr', 'QR code']]
           .map(([id, n]) => `<button role="tab" type="button" data-tab="${id}" aria-selected="${tab === id}">${n}${id === 'orders' ? '<span class="dot" id="newdot" hidden></span>' : ''}</button>`).join('')}
       </nav>
       <div id="view"></div>
@@ -79,6 +80,101 @@ function shell() {
   $('#out').addEventListener('click', async () => { await A.signOut(); location.reload(); });
   $('.a-tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; sessionStorage.setItem('bw_admin_tab', tab); $$('.a-tabs [data-tab]').forEach(x => x.setAttribute('aria-selected', x === b)); render(); } });
   refreshOrders().then(render);
+  if (me && !me.name) askName();   // first time: pick the name the team sees instead of your email
+}
+
+/* =================== TEAM & CHANGES (from supabase/team.sql) =================== */
+function askName() {
+  sheet('Your name', `
+    <form id="nameform" novalidate>
+      <p class="muted" style="margin-top:0">This is how you show up in the staff page and the change log, instead of your email.</p>
+      <label class="field"><span>Name</span><input class="input" name="name" maxlength="30" required value="${esc(me?.name || '')}" autocomplete="nickname"></label>
+      <p class="form-error" id="nerr" hidden></p>
+      <button class="btn block" type="submit">Save</button>
+    </form>`, (body, close) => {
+    const form = body.querySelector('#nameform'), input = form.elements.name;
+    setTimeout(() => input.focus(), 50);
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = input.value.trim();
+      if (!name) { input.focus(); return; }
+      try {
+        await A.setMyName(name);
+        me = { ...(me || {}), name };
+        $('#who').textContent = name;
+        close(); toast('Name saved ✓');
+        if (tab === 'log') renderLog();
+      } catch (err) { $('#nerr', body).textContent = friendlyError(err); $('#nerr', body).hidden = false; }
+    });
+  });
+}
+
+const AREA = { order: 'order', design: 'design', bundle: 'bundle', price: 'the price of', settings: 'the shop settings', prize: 'prize code' };
+const ACT = { added: 'added', changed: 'changed', deleted: 'deleted' };
+const FIELD = {
+  status: 'Status', payment_status: 'Payment', admin_note: 'Note', customer_name: 'Name', contact: 'WhatsApp', address: 'Address',
+  fulfillment: 'Pick-up / delivery', payment_method: 'Pay by', items: 'Items', total: 'Total', proof_path: 'Payment proof',
+  price: 'Price', available: 'On sale', title: 'Title', author: 'Author', description: 'Description', images: 'Photos', thumb: 'Thumbnail',
+  number: 'Number', category: 'Type', sort: 'Position', blurb: 'Description', slots: 'Slots', name: 'Name',
+  store_open: 'Taking orders', announcement: 'Announcement', pickup_label: 'Pick-up text', pickup_detail: 'Pick-up detail',
+  delivery_enabled: 'Delivery', delivery_label: 'Delivery text', whatsapp: 'WhatsApp', instagram: 'Instagram', bank_info: 'Bank info',
+  qris_url: 'QRIS picture', about: 'About text', preorder_ends: 'Pre-order closes', redeemed_at: 'Used',
+};
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+function fmtVal(k, v) {
+  if (k === 'redeemed_at') return v ? 'used' : 'not used';
+  if (v === null || v === undefined || v === '') return '(empty)';
+  if (k === 'payment_status') return PAY[v] || v;
+  if (k === 'status') return cap(String(v));
+  if (typeof v === 'boolean') return k === 'store_open' ? (v ? 'open' : 'closed') : v ? 'yes' : 'no';
+  if (['price', 'total', 'discount', 'regular_total'].includes(k) && typeof v === 'number') return rp(v);
+  if (k === 'images' && Array.isArray(v)) return `${v.length} photo${v.length === 1 ? '' : 's'}`;
+  if (k === 'preorder_ends') return wib(v, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  if (typeof v === 'object') return '(updated)';
+  const s = String(v);
+  return s.length > 60 ? s.slice(0, 57) + '…' : s;
+}
+const changeLine = c => Object.entries(c.changes || {}).map(([k, [a, b]]) =>
+  `<li><span class="muted">${esc(FIELD[k] || cap(k.replace(/_/g, ' ')))}:</span> ${typeof a === 'object' && a && typeof b === 'object' && k !== 'images'
+    ? 'updated' : `${esc(fmtVal(k, a))} → <b>${esc(fmtVal(k, b))}</b>`}</li>`).join('');
+
+let logWho = '';
+async function renderLog() {
+  const v = $('#view'); if (!v) return;
+  v.innerHTML = '<div class="spinner" role="status" aria-label="Loading"></div>';
+  let team, log;
+  try { [team, log] = await Promise.all([A.team(), A.changes(300)]); }
+  catch (e) { console.error(e); v.innerHTML = `<p class="form-error">Could not load the team: ${esc(friendlyError(e))}<br>Has supabase/team.sql been run?</p>`; return; }
+  if (tab !== 'log') return;
+  const people = [...new Set(log.map(x => x.who))];
+  const shown = log.filter(x => !logWho || x.who === logWho);
+  let lastDay = '';
+  const rows = shown.map(x => {
+    const day = wib(x.at, { weekday: 'long', day: 'numeric', month: 'short' });
+    const head = day !== lastDay ? `<li class="cl-day">${esc(day)}</li>` : ''; lastDay = day;
+    return `${head}<li class="cl-row">
+      <time>${esc(wib(x.at, { hour: '2-digit', minute: '2-digit' }))}</time>
+      <div><p><b>${esc(x.who)}</b> ${ACT[x.action] || x.action} ${AREA[x.area] || x.area}${x.target ? ` <b>${esc(x.target)}</b>` : ''}</p>
+        ${x.action === 'changed' ? `<ul class="cl-changes">${changeLine(x)}</ul>` : ''}</div></li>`;
+  }).join('');
+  v.innerHTML = `
+    <section class="patch white team-box">
+      <div class="sec-head" style="margin:0 0 12px"><div><h2 style="font-size:24px;margin:0">Team</h2>
+        <p class="small muted" style="margin:4px 0 0">Only the owner can add or remove staff (in Supabase). Nobody can edit or delete the change log.</p></div>
+        <button class="btn sm alt" type="button" id="rename">Change my name</button></div>
+      <ul class="team">${team.map(t => `<li><span class="tm-name">${esc(t.name || '(no name yet)')}</span>
+        ${t.owner ? '<span class="status-pill st-completed">Owner</span>' : '<span class="status-pill st-confirmed">Staff</span>'}
+        ${t.me ? '<span class="small muted">you</span>' : ''}</li>`).join('')}</ul>
+    </section>
+    <section style="margin-top:28px">
+      <div class="sec-head" style="margin:0 0 10px"><div><h2 style="font-size:24px;margin:0">Change log</h2>
+        <p class="small muted" style="margin:4px 0 0">Every change made in this staff page: orders, products, bundles, prices, settings and prize codes. Times in WIB.</p></div>
+        ${people.length > 1 ? `<label class="field" style="margin:0;min-width:160px"><span class="sr">Show changes by</span>
+          <select class="input" id="logwho"><option value="">Everyone</option>${people.map(p => `<option ${p === logWho ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>` : ''}</div>
+      ${shown.length ? `<ul class="changelog">${rows}</ul>` : '<p class="muted">No changes yet. They’ll show up here as soon as someone edits something.</p>'}
+    </section>`;
+  $('#rename').addEventListener('click', askName);
+  $('#logwho')?.addEventListener('change', e => { logWho = e.target.value; renderLog(); });
 }
 
 async function refreshOrders() {
@@ -105,7 +201,7 @@ function paintAttention() {
 }
 
 function render() {
-  ({ orders: renderOrders, pickup: renderPickup, rewards: renderRewards, stats: renderStats, products: renderProducts, bundles: renderBundles, settings: renderSettings, qr: renderQR })[tab]();
+  ({ orders: renderOrders, pickup: renderPickup, rewards: renderRewards, stats: renderStats, visits: renderVisits, products: renderProducts, bundles: renderBundles, settings: renderSettings, log: renderLog, qr: renderQR })[tab]();
 }
 
 /* =================== REWARDS (Bookworm board prizes) =================== */
@@ -211,6 +307,8 @@ async function onCollect(e) {
 
 /* =================== STATS (visits, from supabase/growth.sql) =================== */
 let statDays = 7;
+const nameOf = id => cat.designs.find(d => d.id === id)?.title || (cat.bundles.find(b => b.id === id) ? cat.bundles.find(b => b.id === id).name + ' bundle' : id);
+const picOf = id => { const d = cat.designs.find(x => x.id === id); return d ? thumbOf(d) : WORM_HEAD; };
 const SOURCE_NAMES = { direct: 'Direct / WhatsApp chat', invite: 'Invite links', instagram: 'Instagram', whatsapp: 'WhatsApp', google: 'Google',
   facebook: 'Facebook', 'x / twitter': 'X / Twitter', tiktok: 'TikTok', linktree: 'Linktree', bing: 'Bing', line: 'LINE' };
 async function renderStats() {
@@ -230,8 +328,6 @@ async function renderStats() {
   }
   const maxDay = Math.max(1, ...days.map(d => d.n));
   const steps = [['Visited the shop', st.visitors], ['Added to cart', st.adders], ['Reached checkout', st.checkouts], ['Ordered', st.buyers]];
-  const nameOf = id => cat.designs.find(d => d.id === id)?.title || (cat.bundles.find(b => b.id === id) ? cat.bundles.find(b => b.id === id).name + ' bundle' : id);
-  const picOf = id => { const d = cat.designs.find(x => x.id === id); return d ? thumbOf(d) : WORM_HEAD; };
   const maxItem = Math.max(1, ...st.items.map(x => x.views));
   const maxSrc = Math.max(1, ...st.sources.map(x => x.visitors));
   const bar = (n, max, label) => `<span class="hbar" title="${esc(label)}"><i style="width:${Math.max(n ? 2 : 0, (n / max) * 100)}%"></i></span>`;
@@ -265,6 +361,124 @@ async function renderStats() {
       </div>
     </div>`;
   v.querySelector('.seg').addEventListener('click', e => { const b = e.target.closest('[data-days]'); if (b) { statDays = +b.dataset.days; renderStats(); } });
+}
+
+/* =================== VISITS (time on page + visit trace, from supabase/visits.sql) =================== */
+let visDays = 7, visWho = '', visShown = 25;
+const PAGE_NAMES = { home: 'Home', shop: 'Shop', product: 'Design page', bundle: 'Bundle page', cart: 'Cart', checkout: 'Checkout', order: 'Order page', game: 'Bookworm game' };
+const pageLabel = p => PAGE_NAMES[p] || p;
+// a friendly made-up name for each device, so the same visitor is easy to spot (it's only a random id underneath)
+const ADJ = ['Sleepy', 'Curious', 'Happy', 'Shy', 'Brave', 'Busy', 'Quiet', 'Sunny', 'Cosy', 'Lucky', 'Gentle', 'Clever', 'Dreamy', 'Giddy', 'Sneaky', 'Merry', 'Bold', 'Snug', 'Wild', 'Calm'];
+const NOUN = ['Owl', 'Moth', 'Fox', 'Bee', 'Cat', 'Frog', 'Snail', 'Mouse', 'Hare', 'Deer', 'Wren', 'Otter', 'Duck', 'Bear', 'Crow', 'Newt', 'Lark', 'Mole', 'Seal', 'Finch'];
+function nickname(id) {
+  let h = 2166136261; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return `${ADJ[h % ADJ.length]} ${NOUN[(h >>> 8) % NOUN.length]}`;
+}
+const dur = s => !s ? '–' : s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m${s % 60 ? ` ${s % 60}s` : ''}` : `${Math.floor(s / 3600)}h ${Math.round((s % 3600) / 60)}m`;
+const wib = (iso, o) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', ...o });
+const GAP = 30 * 60e3;   // 30 minutes without anything = a new visit
+
+// Events → visits: one visitor's events, split wherever they were gone for more than 30 minutes.
+function groupVisits(events, firsts) {
+  const per = {};
+  for (const e of events) (per[e.v] ||= []).push(e);
+  const visits = [];
+  for (const [v, list] of Object.entries(per)) {
+    list.sort((a, b) => a.at.localeCompare(b.at));
+    let cur = null, n = 0;
+    for (const e of list) {
+      const t = Date.parse(e.at);
+      if (!cur || t - cur.end > GAP) {
+        cur = { v, start: t, end: t, ev: [], n: ++n, isNew: Math.abs(Date.parse(firsts[v] || e.at) - t) < 60e3 };
+        visits.push(cur);
+      }
+      cur.ev.push(e);
+      cur.end = Math.max(cur.end, t + (e.t || 0) * 1000);
+    }
+  }
+  for (const x of visits) {
+    const views = x.ev.filter(e => e.k === 'view');
+    x.views = views.length;
+    x.secs = views.reduce((a, e) => a + (e.t || 0), 0);
+    x.src = x.ev.find(e => e.s)?.s || '';
+    x.mobile = x.ev.some(e => e.m);
+    x.added = x.ev.some(e => e.k === 'add');
+    x.ordered = x.ev.some(e => e.k === 'order');
+  }
+  return visits.sort((a, b) => b.start - a.start);
+}
+
+let visData = null;
+async function renderVisits(reload = true) {
+  const v = $('#view'); if (!v) return;
+  if (reload || !visData) {
+    v.innerHTML = '<div class="spinner" role="status" aria-label="Loading"></div>';
+    try { visData = await A.visits(visDays); } catch (e) { console.error(e); v.innerHTML = `<p class="form-error">Could not load visits: ${esc(friendlyError(e))}<br>Has supabase/visits.sql been run?</p>`; return; }
+    if (tab !== 'visits') return;
+  }
+  const st = visData;
+  const all = groupVisits(st.events, st.firsts);
+  const timed = all.filter(x => x.secs > 0);
+  const avgVisit = timed.length ? Math.round(timed.reduce((a, x) => a + x.secs, 0) / timed.length) : 0;
+  const people = new Set(all.map(x => x.v));
+  const back = new Set(all.filter(x => !x.isNew).map(x => x.v));
+  const avg = r => (r.timed ? Math.round(r.secs / r.timed) : 0);
+  const pages = st.pages.filter(r => r.page).sort((a, b) => avg(b) - avg(a) || b.views - a.views);
+  const maxPage = Math.max(1, ...pages.map(avg));
+  const items = st.items.map(r => ({ ...r, avg: avg(r) })).sort((a, b) => b.avg - a.avg);
+  const maxItem = Math.max(1, ...items.map(r => r.avg));
+  const hours = Array.from({ length: 24 }, () => 0);
+  for (const x of all) hours[+wib(x.start, { hour: '2-digit', hourCycle: 'h23' }) % 24]++;
+  const maxHour = Math.max(1, ...hours);
+  const bar = (n, max, label) => `<span class="hbar" title="${esc(label)}"><i style="width:${Math.max(n ? 2 : 0, (n / max) * 100)}%"></i></span>`;
+  const step = e => e.k === 'add' ? `<li class="add">🛒 Added ${esc(nameOf(e.i))}</li>`
+    : e.k === 'order' ? '<li class="ord">✓ Ordered</li>'
+    : `<li><span>${esc(e.i ? `${nameOf(e.i)}` : pageLabel(e.p))}</span>${e.t ? `<small>${dur(e.t)}</small>` : ''}</li>`;
+  const shown = all.filter(x => !visWho || x.v === visWho);
+  const visit = x => `
+    <div class="vvisit">
+      <div class="vv-head">
+        <b>${esc(wib(x.start, { weekday: 'short', day: 'numeric', month: 'short' }))} · ${esc(wib(x.start, { hour: '2-digit', minute: '2-digit' }))}</b>
+        <button type="button" class="vv-who" data-who="${esc(x.v)}" title="See every visit from this device">${esc(nickname(x.v))}</button>
+        <span class="small muted">${x.mobile ? '📱 Phone' : '💻 Computer'}${x.src ? ` · from ${esc(SOURCE_NAMES[x.src] || x.src)}` : ''} · ${x.isNew ? 'first visit' : 'came back'}</span>
+        <span class="vv-tags">${x.ordered ? pill('pay-paid', 'Ordered') : x.added ? pill('pay-unpaid', 'Added to cart') : ''}<span class="vv-dur" title="Time on screen">${x.secs ? dur(x.secs) : ''}</span></span>
+      </div>
+      <ol class="vpath">${x.ev.map(step).join('')}</ol>
+    </div>`;
+  v.innerHTML = `
+    <div class="sec-head" style="margin:10px 0 14px"><div><h2 style="font-size:28px">Visits</h2>
+      <p>How long people stay on each page, and the path each visit took. Still no names: every phone or laptop gets a made-up nickname.<br>Time only counts while the page is on screen (up to 30 minutes a page).</p></div>
+      <div class="seg" role="group" aria-label="Time range">${[[1, '24 hours'], [7, '7 days'], [30, '30 days']].map(([d, l]) => `<button type="button" data-days="${d}" aria-pressed="${visDays === d}">${l}</button>`).join('')}</div></div>
+    <div class="stats">
+      <div class="stat patch pink"><span>Visits</span><b>${all.length}</b></div>
+      <div class="stat patch"><span>Average visit</span><b>${dur(avgVisit)}</b></div>
+      <div class="stat patch green"><span>Pages per visit</span><b>${all.length ? (all.reduce((a, x) => a + x.views, 0) / all.length).toFixed(1) : 0}</b></div>
+      <div class="stat patch clay"><span>Came back</span><b>${back.size} <small style="font-size:.5em">of ${people.size}</small></b></div>
+    </div>
+    <div class="sgrid" style="padding-bottom:0">
+      <div class="panel-box"><h3>Where people spend the most time</h3>
+        ${pages.some(avg) ? `<div class="hrows">${pages.map(r => `<div class="hrow"><span>${esc(pageLabel(r.page))}</span>${bar(avg(r), maxPage, `average ${dur(avg(r))}`)}<b>${dur(avg(r))} <small class="muted">· ${r.views} view${r.views === 1 ? '' : 's'}</small></b></div>`).join('')}</div>
+          <p class="small muted" style="margin:10px 0 0">Average time on screen · how many times the page was opened</p>` : '<p class="muted">No time measured yet. It starts with visits after this update.</p>'}
+      </div>
+      <div class="panel-box"><h3>Designs people look at longest</h3>
+        ${items.length ? `<div class="hrows">${items.map(r => `<div class="hrow item"><span><img src="${esc(picOf(r.item))}" alt="">${esc(nameOf(r.item))}</span>${bar(r.avg, maxItem, `average ${dur(r.avg)}`)}<b>${dur(r.avg)} <small class="muted">· ${r.views} view${r.views === 1 ? '' : 's'}</small></b></div>`).join('')}</div>` : '<p class="muted">No time measured on design pages yet.</p>'}
+      </div>
+    </div>
+    <div class="panel-box"><h3>What time people visit</h3>
+      <div class="vbars" role="img" aria-label="Visits by hour of the day">${hours.map((n, h) => `<span class="vb" title="${String(h).padStart(2, '0')}:00–${String(h).padStart(2, '0')}:59: ${n} visit${n === 1 ? '' : 's'}"><i style="height:${(n / maxHour) * 100}%"></i><em>${n || ''}</em></span>`).join('')}</div>
+      <div class="vlabels" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
+    </div>
+    <div class="panel-box vtrace"><div class="vt-head"><h3>Visit trace</h3>
+      ${visWho ? `<span class="small">Only <b>${esc(nickname(visWho))}</b> (${shown.length} visit${shown.length === 1 ? '' : 's'}) <button type="button" class="btn sm alt" data-who="">Show everyone</button></span>` : '<span class="small muted">Newest first. Tap a nickname to see all their visits.</span>'}</div>
+      ${shown.length ? shown.slice(0, visShown).map(visit).join('') : '<p class="muted">No visits in this time range.</p>'}
+      ${shown.length > visShown ? `<button type="button" class="btn sm alt" id="vmore" style="margin-top:12px">Show more (${shown.length - visShown} left)</button>` : ''}
+    </div>`;
+  v.querySelector('.seg').addEventListener('click', e => { const b = e.target.closest('[data-days]'); if (b) { visDays = +b.dataset.days; visShown = 25; renderVisits(); } });
+  v.querySelector('.vtrace').addEventListener('click', e => {
+    const w = e.target.closest('[data-who]');
+    if (w) { visWho = w.dataset.who; visShown = 25; renderVisits(false); $('.vtrace')?.scrollIntoView({ block: 'start' }); return; }
+    if (e.target.closest('#vmore')) { visShown += 25; renderVisits(false); }
+  });
 }
 
 /* =================== ORDERS =================== */
@@ -363,7 +577,7 @@ function openOrder(code) {
       ${o.design_files?.length ? `<h4>Customer’s design files</h4>
       <div class="card2">${o.design_files.map((f, i) => `
         <div data-df="${i}" style="display:flex;gap:12px;align-items:center;${i ? 'margin-top:12px' : ''}">
-          <span class="df-thumb" style="width:64px;height:64px;flex:none;display:grid;place-items:center;border-radius:10px;background:var(--cream);font-size:24px">📎</span>
+          <span class="df-thumb" style="width:64px;height:${/placement$/.test(f.label || '') ? 110 : 64}px;flex:none;display:grid;place-items:center;border-radius:10px;background:var(--cream);font-size:24px">📎</span>
           <span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(f.name || 'design')}</b><br><small class="muted">${esc(f.label || '')}</small></span>
           <span class="btnrow df-btns"><span class="small muted">Loading…</span></span>
         </div>`).join('')}</div>` : ''}
@@ -399,7 +613,7 @@ function openOrder(code) {
       const row = body.querySelector(`[data-df="${i}"]`);
       try {
         const [url, dl] = await Promise.all([A.designUrl(f.path), A.designUrl(f.path, f.name || true)]);
-        if (/\.(png|jpe?g|webp)$/i.test(f.path) || /^data:image/.test(f.path)) row.querySelector('.df-thumb').innerHTML = `<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="${esc(f.name || 'Design')}" style="width:64px;height:64px;object-fit:contain"></a>`;
+        if (/\.(png|jpe?g|webp)$/i.test(f.path) || /^data:image/.test(f.path)) row.querySelector('.df-thumb').innerHTML = `<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="${esc(f.name || 'Design')}" style="width:64px;height:${/placement$/.test(f.label || '') ? 110 : 64}px;object-fit:contain"></a>`;
         row.querySelector('.df-btns').innerHTML = `<a class="btn sm alt" href="${esc(url)}" target="_blank" rel="noopener">Open</a><a class="btn sm alt" href="${esc(dl)}" download>Download</a>`;
       } catch (e) { row.querySelector('.df-btns').innerHTML = `<span class="form-error" style="margin:0">Couldn’t load: ${esc(friendlyError(e))}</span>`; }
     });
@@ -520,7 +734,7 @@ function renderProducts() {
       <h3 style="margin:18px 0 10px">${esc(c.name)} <span class="muted" style="font-size:15px">${rp(c.price)} each · change prices in “Bundles & prices”</span></h3>
       <div class="plist">${cat.designs.filter(d => d.category === c.id).map(d => `
         <div class="prow">
-          <img src="${esc(d.images?.length ? thumbOf(d) : IDEA_HEAD)}" alt="">
+          <img src="${esc(thumbOf(d))}" alt="">
           <div><b>${esc(d.title)}</b><div class="sub">${d.number ? 'No. ' + d.number + ' · ' : ''}${esc(d.author || (d.is_custom ? 'Custom' : ''))} · ${(d.images || []).length} photo(s)</div></div>
           <div class="acts"><label class="toggle"><input type="checkbox" data-avail="${esc(d.id)}" ${d.available ? 'checked' : ''}> On sale</label>
             <button class="btn sm alt" type="button" data-edit="${esc(d.id)}">Edit</button></div>

@@ -2,12 +2,12 @@
 // Prize board (game.html?c=…&t=…): one roll per bookmark ordered; the server rolls the dice and keeps
 //   the board (see supabase/game.sql). Reaching 30 wins a free-bookmark code.
 // Play for fun (game.html, or &mode=fun): anyone can play, unlimited rolls in the browser, no prizes.
-import { api, friendlyError, loadCatalog } from '../api.js?v=202612052158';
-import { $, esc, renderChrome, params, WORM, setGameRolls, myGameLink } from '../ui.js?v=202612052158';
-import { lang } from '../i18n.js?v=202612052158';
-import { SFX, audio, soundOn, setSound } from '../sfx.js?v=202612052158';
-import { story, showComic, chaptersNav } from '../story.js?v=202612052158';
-import { SEED } from '../seed.js?v=202612052158';
+import { api, friendlyError, loadCatalog } from '../api.js?v=202612070215';
+import { $, esc, renderChrome, params, WORM, setGameRolls, myGameLink, toast } from '../ui.js?v=202612070215';
+import { lang } from '../i18n.js?v=202612070215';
+import { SFX, audio, soundOn, setSound, speakerIcon } from '../sfx.js?v=202612070215';
+import { story, showComic, chaptersNav } from '../story.js?v=202612070215';
+import { SEED } from '../seed.js?v=202612070215';
 
 renderChrome('track', SEED.settings);
 loadCatalog().then(c => renderChrome('track', c.settings)).catch(() => {});
@@ -180,8 +180,67 @@ const faceHtml = v => [...Array(9)].map((_, k) => `<i${PIPS[v].includes(k) ? ' c
 const FACES = { 1: '', 6: 'rotateY(180deg)', 2: 'rotateY(90deg)', 5: 'rotateY(-90deg)', 3: 'rotateX(90deg)', 4: 'rotateX(-90deg)' };
 const SHOW = { 1: [0, 0], 6: [0, 180], 2: [0, -90], 5: [0, 90], 3: [-90, 0], 4: [90, 0] };
 
+/* ---------- scenery: drifting clouds, and the grassy hill the board stands on ---------- */
+const CLOUD = '<svg viewBox="0 0 200 80"><path d="M24 70c-14 0-22-9-19-20 3-10 14-14 24-10 2-15 16-24 31-19 6-13 24-19 38-10 9-11 28-11 37 2 14-4 29 5 29 19 12 1 20 10 18 21-2 11-12 17-24 17z"/></svg>';
+// The hill is drawn to fit the screen: a smooth far hill, a darker back row of grass blades, then the front grass with
+// its own blades and a few little flowers. The same "random" pattern every time, so it doesn't jump around on resize.
+// It's drawn once, taller than it will ever need to be (the box around it just cuts off the rest), and only drawn again
+// if the screen's width changes: redrawing whenever the panel grew made the grass flicker.
+function drawHill(el) {
+  const w = Math.round(el.clientWidth), h = 3000;
+  if (!w || el.dataset.w === String(w)) return;
+  el.dataset.w = w;
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const dip = w < 860 ? 46 : 96, top = 92;
+  const crest = x => top + dip * ((2 * x / w - 1) ** 2);
+  const f = n => n.toFixed(1);
+  const blades = (lift, hMin, hMax, gap) => {
+    let d = `M0 ${h} L0 ${f(crest(0) - lift)}`, x = 0;
+    while (x < w) {
+      const bw = gap * (.7 + rnd() * .6), bh = hMin + rnd() * (hMax - hMin), lean = (rnd() - .5) * bw * 1.4;
+      const x1 = Math.min(w, x + bw), y0 = crest(x) - lift, y1 = crest(x1) - lift;
+      d += ` Q${f(x + bw * .35)} ${f(y0 - bh * .45)} ${f(x + bw / 2 + lean)} ${f((y0 + y1) / 2 - bh)} Q${f(x + bw * .65)} ${f(y1 - bh * .4)} ${f(x1)} ${f(y1)}`;
+      x = x1;
+    }
+    return `${d} L${w} ${h} Z`;
+  };
+  const far = `M0 ${h} L0 ${f(top - 30)} C${f(w * .22)} ${f(top - 64)} ${f(w * .42)} ${f(top - 40)} ${f(w * .6)} ${f(top + 10)} L${w} ${f(top + 40)} L${w} ${h} Z`;
+  const front = blades(0, 9, 20, 8);
+  let flowers = '';
+  for (let i = 0, n = Math.round(w / 45); i < n; i++) {
+    const x = rnd() * w, y = crest(x) + 18 + rnd() * 160, s = .7 + rnd() * .6, c = rnd() < .5 ? '#fff' : '#f6c8d2';
+    flowers += `<g transform="translate(${f(x)} ${f(y)}) scale(${f(s)})"><circle r="2.6" cx="-2.6" fill="${c}"/><circle r="2.6" cx="2.6" fill="${c}"/><circle r="2.6" cy="-2.6" fill="${c}"/><circle r="2.6" cy="2.6" fill="${c}"/><circle r="1.9" fill="#e9c33c"/></g>`;
+  }
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
+    <defs><pattern id="grasspat" patternUnits="userSpaceOnUse" width="240" height="240"><image href="${IMG}grass.jpg?v=2" width="240" height="240"/></pattern></defs>
+    <path d="${far}" fill="#b5d19b"/>
+    <path d="${blades(10, 14, 28, 10)}" fill="#5f7a3c"/>
+    <path d="${front}" fill="#7f9655"/><path d="${front}" fill="url(#grasspat)"/><path d="${front}" fill="rgba(196,222,150,.32)"/>
+    ${flowers}</svg>`;
+}
+
 /* ---------- page ---------- */
+// Tab icons, drawn in the shop's colours: a prize rosette (gold, with rose ribbons and a star) and a tilted die with a sparkle.
+const ROSETTE = (() => {
+  const pts = Array.from({ length: 24 }, (_, i) => {
+    const a = (i / 24) * Math.PI * 2, r = i % 2 ? 7.6 : 9.2;
+    return `${(13 + r * Math.sin(a)).toFixed(2)},${(10.5 - r * Math.cos(a)).toFixed(2)}`;
+  }).join(' ');
+  const star = Array.from({ length: 10 }, (_, i) => {
+    const a = (i / 10) * Math.PI * 2, r = i % 2 ? 1.7 : 4;
+    return `${(13 + r * Math.sin(a)).toFixed(2)},${(10.7 - r * Math.cos(a)).toFixed(2)}`;
+  }).join(' ');
+  return `<svg class="gt-ico rosette" viewBox="0 0 26 27" aria-hidden="true" stroke="#4a1d24" stroke-width="1.6" stroke-linejoin="round">
+    <path d="M8.6 15.5 6 25.5l3.4-1.6 2 3 1.6-9.4z" fill="#b4506a"/><path d="M17.4 15.5 20 25.5l-3.4-1.6-2 3-1.6-9.4z" fill="#e3a3ae"/>
+    <polygon points="${pts}" fill="#f2d64b" stroke-width="1.1"/><circle cx="13" cy="10.5" r="5.6" fill="#fffaf0"/>
+    <polygon points="${star}" fill="#b4506a" stroke-width="1.1"/></svg>`;
+})();
+const FUN_DIE = `<svg class="gt-ico fun-die" viewBox="0 0 26 26" aria-hidden="true" stroke="#4a1d24" stroke-width="1.6" stroke-linejoin="round">
+    <g transform="rotate(-12 12 14)"><rect x="4" y="6" width="16" height="16" rx="4" fill="#fffaf0"/>
+    <g fill="#b4506a" stroke="none"><circle cx="8.6" cy="10.6" r="1.7"/><circle cx="12" cy="14" r="1.7"/><circle cx="15.4" cy="17.4" r="1.7"/></g></g>
+    <path class="spark" d="M21.5 1.2l1.1 2.7 2.7 1.1-2.7 1.1-1.1 2.7-1.1-2.7-2.7-1.1 2.7-1.1z" fill="#f3e27a" stroke-width="1.1"/></svg>`;
 page.innerHTML = `
+  <div class="clouds" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i class="cloud c${i}">${CLOUD}</i>`).join('')}</div>
   <div class="page-head" style="padding-bottom:10px">
     <p class="eyebrow">${orderQs ? `<a class="textlink" href="${orderLink}">← Your order</a>` : '<a class="textlink" href="shop.html">← <span>Back to shop</span></a>'}</p>
     <h1 class="game-title">Don’t get caught by <span class="script">something green</span></h1>
@@ -190,11 +249,12 @@ page.innerHTML = `
       : 'Play for fun: no prizes, roll as much as you like.'}</p>
   </div>
   <nav class="game-tabs" aria-label="Game mode">
-    <a class="gtab${mode === 'prize' ? ' on' : ''}" id="tab-prize" href="${prizeHref || '#want-prize'}"${mode === 'prize' ? ' aria-current="page"' : ''}><span aria-hidden="true">🎁</span><span>Prize board</span></a>
-    <a class="gtab${mode === 'fun' ? ' on' : ''}" href="${funHref}"${mode === 'fun' ? ' aria-current="page"' : ''}><span aria-hidden="true">🎲</span><span>Play for fun</span></a>
+    <a class="gtab${mode === 'prize' ? ' on' : ''}" id="tab-prize" href="${prizeHref || '#want-prize'}"${mode === 'prize' ? ' aria-current="page"' : ''}>${ROSETTE}<span>Prize board</span></a>
+    <a class="gtab${mode === 'fun' ? ' on' : ''}" href="${funHref}"${mode === 'fun' ? ' aria-current="page"' : ''}>${FUN_DIE}<span>Play for fun</span></a>
   </nav>
   ${mode === 'fun' ? chaptersNav(1) : ''}
   <div class="game">
+    <div class="game-hill" id="hill" aria-hidden="true"></div>
     <div class="board-wrap" role="img" id="board" aria-label="">
       <div class="gboard" aria-hidden="true">${squaresHtml()}</div>
       <svg class="gsvg" viewBox="0 0 ${COLS * S} ${ROWS * S}" aria-hidden="true">
@@ -235,6 +295,16 @@ page.innerHTML = `
 
 const piece = $('#piece'), dice = $('#dice'), rollBtn = $('#roll'), msgEl = $('#msg'), board = $('#board');
 const stage = $('#stage'), cube = $('#cube'), dshadow = $('#dshadow'), soundBtn = $('#sound');
+// The hill's top is pinned to the board (about halfway down it), not to the whole game area: the panel next to it grows
+// when "How to play" opens, and the hill must not move with it. Only its bottom stretches.
+{ const hill = $('#hill'); let queued = 0;
+  const update = () => {
+    const top = `${Math.round(board.offsetTop + board.offsetHeight * (innerWidth < 860 ? .62 : .46) - 92)}px`;
+    if (hill.style.top !== top) hill.style.top = top;
+    drawHill(hill);
+  };
+  const later = () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(update); };
+  if (hill) { update(); new ResizeObserver(later).observe(board); addEventListener('resize', later); } }
 let pos = st.position, busy = false;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, calm ? Math.min(ms, 120) : ms));
@@ -268,10 +338,23 @@ const say = parts => { shown = parts.filter(Boolean); msgEl.innerHTML = shown.ma
 // the language button: say the same message again in the new language
 const resay = () => say(shown.map(t => (t.key ? pick(t.key, t.v, t.i) : t)));
 document.addEventListener('click', e => { if (e.target.closest('[data-lang]')) setTimeout(resay); });
+// the mini book above the board: read the comic again
+// (locked until the first win: then it just says how to unlock it, with a little shake)
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-comic]');
+  if (!b || document.querySelector('.comic-wrap')) return;
+  if (b.dataset.comic === 'locked') {
+    toast('Win at least once to unlock the comic.', { img: PINK });
+    b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope');
+    SFX.tick();
+    return;
+  }
+  showComic();
+});
 addEventListener('storage', e => { if (e.key === 'bw_lang') setTimeout(resay); });
 const soundLabel = () => {
   // English here; the language layer translates it (also when the language is switched later)
-  soundBtn.innerHTML = `${soundOn() ? '🔊' : '🔇'}<span class="sr">${soundOn() ? 'Turn sound off' : 'Turn sound on'}</span>`;
+  soundBtn.innerHTML = `${speakerIcon(soundOn(), 20)}<span class="sr">${soundOn() ? 'Turn sound off' : 'Turn sound on'}</span>`;
   soundBtn.setAttribute('aria-pressed', String(soundOn()));
 };
 soundBtn.addEventListener('click', () => { setSound(!soundOn()); soundLabel(); if (soundOn()) SFX.pop(); });
@@ -399,7 +482,11 @@ rollBtn.addEventListener('click', async () => {
     await wait(1800);
     board.classList.remove('won');
     // fun board, first win: Mean Green shows up in a comic (Chapter 2 is coming soon)
-    if (mode === 'fun' && !story().reply) { await showComic(); panel(); }
+    if (mode === 'fun' && !story().reply) {
+      await showComic(); panel();
+      const nav = document.querySelector('.chapters');   // now the mini book (read it again) appears
+      if (nav) { nav.outerHTML = chaptersNav(1); document.querySelector('.chap-comic')?.classList.add('new'); }
+    }
     place(1, true); pos = 1;
     await wait(900);
     await placeWorms(nextWorms, true);

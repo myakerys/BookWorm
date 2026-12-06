@@ -1,7 +1,7 @@
 // Visit stats and invite links.
 // Stats: nothing personal is sent. Each device gets a random id, so the staff page can count visitors.
 // Not counted: the preview / local copy, and any browser that has signed in to the staff page.
-import { api, MODE, myOrders } from './api.js?v=202612052158';
+import { api, MODE, myOrders } from './api.js?v=202612070215';
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$|\.(localhost|test)$/.test(location.hostname);
 const ON = MODE === 'live' && !LOCAL;
@@ -38,15 +38,58 @@ function whereFrom() {
   return h.replace(/^www\./, '').slice(0, 30);
 }
 
+const counting = () => ON && store.get('bw_notrack') !== '1';
+const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+let pv = '';   // this page view's random id, so its time on screen can be added to it
+
 export function track(kind, item = '') {
   try {
-    if (!ON || store.get('bw_notrack') === '1') return;
+    if (!counting()) return;
+    // a page loaded ahead of time (see ui.js) only counts once the visitor actually opens it
+    if (document.prerendering) { document.addEventListener('prerenderingchange', () => track(kind, item), { once: true }); return; }
     let source = '';
     if (kind === 'view' && !store.get('bw_src', sessionStorage)) { source = whereFrom(); store.set('bw_src', source, sessionStorage); }
+    if (kind === 'view') { pv = newId(); onScreen = 0; sent = -1; since = document.visibilityState === 'visible' ? Date.now() : 0; }
     const mobile = matchMedia('(max-width: 719px)').matches || /Mobi|Android|iPhone/i.test(navigator.userAgent);
-    api.track({ visitor: visitor(), kind, page: pageName(), item: item || (kind === 'view' ? itemOnPage() : ''), source, mobile }).catch(() => { /* never mind */ });
+    api.track({ visitor: visitor(), kind, page: pageName(), item: item || (kind === 'view' ? itemOnPage() : ''), source, mobile, pv: kind === 'view' ? pv : '' })
+      .catch(() => { /* never mind */ });
+    if (kind === 'view') sendLeftovers();
   } catch { /* stats must never break the page */ }
 }
+
+/* ---------------- time on page ----------------
+   Only the time the page is actually on screen counts (not a tab left in the background), up to 30 minutes.
+   It's sent whenever the page goes out of view: leaving, switching apps or tabs, locking the phone.
+   It's also kept on the device until the next page view, in case the phone cut it off while leaving. */
+let onScreen = 0, since = 0, sent = -1;
+const LEFT_KEY = 'bw_pv_time';
+function sendTime() {
+  if (!pv || !counting()) return;
+  if (since) { onScreen += Date.now() - since; since = 0; }
+  const secs = Math.min(1800, Math.round(onScreen / 1000));
+  if (secs < 1 || secs === sent) return;   // (leaving fires two events: send once)
+  sent = secs;
+  const p = { visitor: visitor(), kind: 'time', pv, secs };
+  try {
+    const left = JSON.parse(store.get(LEFT_KEY) || '[]').filter(x => x.pv !== pv);
+    store.set(LEFT_KEY, JSON.stringify([...left, p].slice(-10)));
+  } catch { /* ignore */ }
+  api.track(p).catch(() => { /* kept for next time */ });
+}
+function sendLeftovers() {
+  try {
+    const left = JSON.parse(store.get(LEFT_KEY) || '[]');
+    localStorage.removeItem(LEFT_KEY);
+    left.filter(x => x.pv !== pv).forEach(x => api.track(x).catch(() => { /* never mind */ }));
+  } catch { /* ignore */ }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') sendTime();
+  else if (pv && !since) since = Date.now();
+});
+addEventListener('pagehide', sendTime);
+// back / forward buttons can bring a page back from memory: that's a new view of it
+addEventListener('pageshow', e => { if (e.persisted && pv) track('view'); });
 
 // Staff browsers aren't counted (the staff page calls this after signing in).
 export const dontTrackThisBrowser = () => store.set('bw_notrack', '1');

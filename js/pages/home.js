@@ -1,12 +1,27 @@
-import { loadCatalog } from '../api.js?v=202612052158';
-import { addSingle } from '../cart.js?v=202612052158';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612052158';
-import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, lines2br } from '../ui.js?v=202612052158';
-import { SEED } from '../seed.js?v=202612052158';
-import { lang } from '../i18n.js?v=202612052158';
-import { SFX, audio, soundOn, setSound } from '../sfx.js?v=202612052158';
+import { loadCatalog } from '../api.js?v=202612070215';
+import { addSingle } from '../cart.js?v=202612070215';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612070215';
+import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, lines2br, rollNote } from '../ui.js?v=202612070215';
+import { SEED } from '../seed.js?v=202612070215';
+import { lang } from '../i18n.js?v=202612070215';
+import { SFX, audio, soundOn, setSound, speakerIcon } from '../sfx.js?v=202612070215';
 
+/* ---------- what's new: a thin strip under the pre-order bar ----------
+   Tells visitors who came before something changed (they may have played the game before the comic existed).
+   To post a new update: change id (so it shows again, even to people who closed the last one), the texts and link.
+   Set NEWS to null to show nothing. It hides itself after `until`, once closed (✕) on that device, and when
+   hide() says the visitor doesn't need it (here: they've already seen the comic). */
+const NEWS = {
+  id: 'comic-ch1',
+  // a teaser, not instructions (the locked book on the game page says how to unlock it)
+  text: 'The Bookworm comic is out!',
+  short: 'Bookworm comic is out!',   // for phones
+  link: 'game.html', cta: 'See what happened',
+  until: '2027-01-10',
+  hide: () => { try { return !!JSON.parse(localStorage.getItem('bw_story') || '{}').reply; } catch { return false; } },
+};
 renderChrome('home', SEED.settings);
+news();
 drawBoard();
 addEventListener('resize', debounce(drawBoard, 150));
 arcade();
@@ -49,7 +64,15 @@ $('#bundle-list').innerHTML = cat.bundles.filter(b => b.available).map(b => bund
 $('#about-text').innerHTML = lines2br(s.about || '');
 $('#step4').innerHTML = `${esc(s.pickup_label)}${s.pickup_detail ? ' (' + esc(s.pickup_detail) + ')' : ''}${s.delivery_enabled ? ',<br>or delivered around UB.' : '.'}`;
 if (s.instagram) for (const a of document.querySelectorAll('#ig-link, #games-ig')) { a.href = `https://instagram.com/${encodeURIComponent(s.instagram)}`; a.textContent = '@' + s.instagram; }
+if (s.instagram && $('#tease-ig')) $('#tease-ig').href = `https://instagram.com/${encodeURIComponent(s.instagram)}`;   // the "Something is coming" teaser
 renderChrome('home', s);
+news();   // the header was just drawn again, so put the update strip back
+// Opened from a link to a section (About from another page): the browser jumps there straight away, but the products
+// above it fill in a moment later and push it down the page. Land on it again once they're in.
+if (location.hash.length > 1) {
+  const t = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (t) t.scrollIntoView({ block: 'start', behavior: 'instant' });
+}
 
 document.addEventListener('click', e => {
   const z = e.target.closest('[data-zoom]');
@@ -58,9 +81,24 @@ document.addEventListener('click', e => {
   if (a) {
     const d = idx.design[a.dataset.add];
     addSingle(d.id, 1);
-    toast(`<b>${esc(d.title)}</b> added · ${rp(idx.category[d.category].price)}`, { img: thumbOf(d), action: { href: 'cart.html', label: 'View cart' } });
+    toast(`<b>${esc(d.title)}</b> added · ${rp(idx.category[d.category].price)}${rollNote(1)}`, { img: thumbOf(d), action: { href: 'cart.html', label: 'View cart' } });
   }
 });
+
+function news() {
+  const n = NEWS, ann = document.getElementById('announce');
+  if (!n || !ann || document.getElementById('news') || new Date() > new Date(n.until + 'T23:59:59')) return;
+  try { if (localStorage.getItem('bw_news_closed') === n.id) return; } catch { /* private mode */ }
+  if (n.hide?.()) return;
+  ann.insertAdjacentHTML('afterend', `<div class="news" id="news">
+      <a href="${n.link}"><span class="news-tag">New</span><span class="news-long">${esc(n.text)}</span><span class="news-short">${esc(n.short)}</span><b><span class="news-cta">${esc(n.cta)} </span>→</b></a>
+      <button type="button" aria-label="Close this update">✕</button></div>`);
+  const el = document.getElementById('news');
+  el.querySelector('button').addEventListener('click', () => {
+    el.remove();
+    try { localStorage.setItem('bw_news_closed', n.id); } catch { /* private mode */ }
+  });
+}
 
 /* ---------- games banner: a tiny tap-to-roll teaser for the Mean Green board ----------
    8 squares, the pink worm starts on 1 and Mean Green lurks 1–3 squares ahead. Land on him and you go back to 1.
@@ -108,7 +146,7 @@ function arcade() {
   // sound on/off, shared with the game page (English here; the language layer translates the hidden label)
   const soundBtn = $('#arc-sound');
   const soundLabel = () => {
-    soundBtn.innerHTML = `${soundOn() ? '🔊' : '🔇'}<span class="sr">${soundOn() ? 'Turn sound off' : 'Turn sound on'}</span>`;
+    soundBtn.innerHTML = `${speakerIcon(soundOn(), 20)}<span class="sr">${soundOn() ? 'Turn sound off' : 'Turn sound on'}</span>`;
     soundBtn.setAttribute('aria-pressed', String(soundOn()));
   };
   soundLabel();

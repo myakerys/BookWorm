@@ -58,9 +58,15 @@ export async function cleanupFiles(keepIds) {
 // Every design file referenced by the cart, with a label saying which bookmark it is for.
 export function cartFiles(lines, title = id => id) {
   const out = [];
+  // the design itself, its back (magnetic, when the back has its own picture), then the picture of where it all goes
+  const add = (file, label) => {
+    out.push({ file, label });
+    if (file.back) out.push({ file: file.back, label: label.slice(0, 100) + ' · back' });
+    if (file.prev) out.push({ file: file.prev, label: label.slice(0, 100) + ' · placement' });
+  };
   for (const l of lines) {
-    if (l.kind === 'single' && l.file) out.push({ file: l.file, label: title(l.design) });
-    if (l.kind === 'bundle') l.sets.forEach((set, si) => set.forEach(p => { if (p?.file) out.push({ file: p.file, label: `${title(l.bundle, 'bundle')} bundle ${si + 1} · ${title(p.design)}` }); }));
+    if (l.kind === 'single' && l.file) add(l.file, title(l.design));
+    if (l.kind === 'bundle') l.sets.forEach((set, si) => set.forEach(p => { if (p?.file) add(p.file, `${title(l.bundle, 'bundle')} bundle ${si + 1} · ${title(p.design)}`); }));
   }
   // the same file can be reused (e.g. "Same as bundle 1"): upload it once
   const seen = new Set();
@@ -68,5 +74,9 @@ export function cartFiles(lines, title = id => id) {
 }
 
 // What the order stores as the custom note when a file is attached.
-export const noteWithFile = (note, file) => file ? (note?.trim() ? `[Own design file] ${note.trim()}` : '[Own design file attached]') : (note || '');
+export const noteWithFile = (note, file) => {
+  if (!file) return note || '';
+  const tag = file.prev ? '[Own design file, placed on the bookmark]' : '[Own design file]';
+  return note?.trim() ? `${tag} ${note.trim()}` : file.prev ? tag : '[Own design file attached]';
+};
 export const fileChip = f => `📎 ${f.name.length > 34 ? f.name.slice(0, 22) + '…' + f.name.slice(-9) : f.name}`;

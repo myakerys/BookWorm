@@ -1,10 +1,10 @@
-import { loadCatalog, api, friendlyError, rememberOrder, MODE, dropCatalogCache } from '../api.js?v=202612052158';
-import { getCart, pickedLines, clearPicked } from '../cart.js?v=202612052158';
-import { priceCart } from '../pricing.js?v=202612052158';
-import { $, $$, esc, rp, renderChrome, fatal, sheet, lines2br, paintCountdown } from '../ui.js?v=202612052158';
-import { savedRef, forgetRef } from '../visit.js?v=202612052158';
-import { SEED } from '../seed.js?v=202612052158';
-import { cartFiles, getFile, deleteFile, noteWithFile, fileChip } from '../files.js?v=202612052158';
+import { loadCatalog, api, friendlyError, rememberOrder, MODE, dropCatalogCache } from '../api.js?v=202612070215';
+import { getCart, pickedLines, clearPicked } from '../cart.js?v=202612070215';
+import { priceCart } from '../pricing.js?v=202612070215';
+import { $, $$, esc, rp, renderChrome, fatal, sheet, lines2br, paintCountdown } from '../ui.js?v=202612070215';
+import { savedRef, forgetRef } from '../visit.js?v=202612070215';
+import { SEED } from '../seed.js?v=202612070215';
+import { cartFiles, getFile, deleteFile, noteWithFile, fileChip } from '../files.js?v=202612070215';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -22,6 +22,8 @@ if (!P.ok || !s.store_open) { location.replace('cart.html'); throw new Error('ca
 const designs = cartFiles(lines,(id, kind) => kind === 'bundle' ? (cat.bundles.find(b => b.id === id)?.name || id) : (cat.designs.find(d => d.id === id)?.title || id));
 const draft = (() => { try { return JSON.parse(sessionStorage.getItem('bw_checkout')) || {}; } catch { return {}; } })();
 let proofFile = null;
+// Pay first: the order can't be placed without a payment screenshot (unless no payment details are set, then we send them on WhatsApp).
+const needProof = !!(s.qris_url || s.bank_info);
 // Delivery is only on the UB campus, so ask for a campus spot, not a street address.
 const UB_PLACES = ['FIB', 'FISIP', 'FEB', 'FH', 'FIA', 'FILKOM', 'FT', 'FMIPA', 'FP', 'FAPET', 'FPIK', 'FTP', 'FK', 'FKG', 'FKH', 'FIKES', 'Vokasi', 'Pascasarjana', 'Rektorat', 'Perpustakaan Pusat', 'Masjid Raden Patah', 'Samantha Krida'];
 const campusSpot = () => {
@@ -63,24 +65,22 @@ page.innerHTML = `
 
       <section class="box">
         <h2><span class="n">3</span>Payment</h2>
-        <label class="choice"><input type="radio" name="payment" value="transfer" ${draft.payment !== 'cod' ? 'checked' : ''}>
-          <span><b>Pay now: QRIS or transfer</b><small>Upload your proof of payment. We’ll verify it.</small></span></label>
-        <div class="payinfo" id="payinfo" ${draft.payment === 'cod' ? 'hidden' : ''}>
+        <p class="small muted" style="margin:0 0 12px">Once your payment’s in, we’ll start working on your order.</p>
+        <div class="payinfo" id="payinfo" style="margin-top:0">
           <div><span class="muted small">Amount to pay</span><div style="font-size:26px;font-weight:800">${rp(P.total)}</div></div>
           ${s.qris_url ? `<img class="qris" src="${esc(s.qris_url)}" alt="QRIS code for Bookworm">` : ''}
           ${s.bank_info ? `<pre>${esc(s.bank_info)}</pre>` : ''}
           ${!s.qris_url && !s.bank_info ? '<p style="margin:0">We’ll send the payment details on WhatsApp right after you order.</p>' : ''}
-          <div>
-            <span style="font-weight:700">Proof of payment <span class="muted" style="font-weight:500">(you can also upload it later)</span></span>
+          <div class="field" id="f-proof" style="margin:0">
+            <span style="font-weight:700">Proof of payment${needProof ? '' : ' <span class="muted" style="font-weight:500">(you can also upload it later)</span>'}</span>
             <div class="upload" style="margin-top:8px">
               <label class="btn sm alt" for="proof">Choose photo</label>
               <input id="proof" type="file" accept="image/*,application/pdf" class="sr">
               <span id="proof-name" class="small muted">No file yet</span>
             </div>
+            <span class="err" hidden>Don’t forget to upload your proof of payment.</span>
           </div>
         </div>
-        <label class="choice" style="margin-top:10px"><input type="radio" name="payment" value="cod" ${draft.payment === 'cod' ? 'checked' : ''}>
-          <span><b>Pay cash on pick-up / delivery</b><small>Bring the exact amount if you can.</small></span></label>
       </section>
 
       <section class="box">
@@ -110,15 +110,15 @@ const radio = n => form.querySelector(`[name=${n}]:checked`)?.value;
 
 form.addEventListener('change', e => {
   if (e.target.name === 'fulfillment') $('#addr-box').hidden = radio('fulfillment') !== 'delivery';
-  if (e.target.name === 'payment') $('#payinfo').hidden = radio('payment') !== 'transfer';
   if (e.target.id === 'proof') {
     proofFile = e.target.files[0] || null;
     if (proofFile && proofFile.size > 15 * 1024 * 1024) { proofFile = null; e.target.value = ''; $('#proof-name').textContent = 'That file is too big (max 15 MB).'; return; }
     $('#proof-name').textContent = proofFile ? '✓ ' + proofFile.name : 'No file yet';
+    if (proofFile) { $('#f-proof').classList.remove('invalid'); $('#f-proof .err').hidden = true; }
   }
 });
 form.addEventListener('input', () => {
-  try { sessionStorage.setItem('bw_checkout', JSON.stringify({ name: val('name'), contact: val('contact'), instagram: val('instagram'), fulfillment: radio('fulfillment'), faculty: val('faculty'), building: val('building'), landmark: val('landmark'), payment: radio('payment'), notes: val('notes') })); } catch { /* ignore */ }
+  try { sessionStorage.setItem('bw_checkout', JSON.stringify({ name: val('name'), contact: val('contact'), instagram: val('instagram'), fulfillment: radio('fulfillment'), faculty: val('faculty'), building: val('building'), landmark: val('landmark'), notes: val('notes') })); } catch { /* ignore */ }
 });
 
 function validate() {
@@ -126,6 +126,7 @@ function validate() {
     ['f-name', val('name').length >= 2],
     ['f-contact', (d => d.length >= 9 && d.length <= 15)(val('contact').replace(/\D/g, ''))],
     ['f-address', radio('fulfillment') !== 'delivery' || val('faculty').length >= 2],
+    ['f-proof', !needProof || !!proofFile],
   ];
   let first = null;
   for (const [id, ok] of checks) {
@@ -144,7 +145,7 @@ form.addEventListener('submit', e => {
   const payload = {
     customer: { name: val('name'), contact: val('contact'), instagram: val('instagram').replace(/^@/, '') },
     fulfillment: radio('fulfillment'), address: radio('fulfillment') === 'delivery' ? campusSpot() : '',
-    payment_method: radio('payment'), notes: val('notes'),
+    payment_method: 'transfer', notes: val('notes'),   // pre-orders are paid up front: no cash option
     lines: lines.map(l => l.kind === 'single'
       ? { kind: 'single', design: l.design, qty: l.qty, note: noteWithFile(l.note, l.file) }
       : { kind: 'bundle', bundle: l.bundle, sets: l.sets.map(set => set.map(p => ({ design: p.design, note: noteWithFile(p.note, p.file) }))) }),
@@ -159,7 +160,7 @@ form.addEventListener('submit', e => {
       <dt>WhatsApp</dt><dd>${esc(payload.customer.contact)}</dd>
       ${payload.customer.instagram ? `<dt>Instagram</dt><dd>@${esc(payload.customer.instagram)}</dd>` : ''}
       <dt>Collect</dt><dd>${payload.fulfillment === 'delivery' ? 'Delivery: ' + lines2br(payload.address) : esc(s.pickup_label) + (s.pickup_detail ? ' · ' + esc(s.pickup_detail) : '')}</dd>
-      <dt>Payment</dt><dd>${payload.payment_method === 'cod' ? 'Cash on pick-up / delivery' : `QRIS / transfer${proofFile ? ' · proof attached' : ' · proof later'}`}</dd>
+      <dt>Payment</dt><dd>QRIS / transfer${proofFile ? ' · proof attached' : ' · proof later'}</dd>
       ${payload.notes ? `<dt>Notes</dt><dd>${lines2br(payload.notes)}</dd>` : ''}
     </dl></div>
     <p class="form-error" id="place-err" hidden></p>

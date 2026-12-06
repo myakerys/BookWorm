@@ -1,9 +1,10 @@
-import { loadCatalog } from '../api.js?v=202612052158';
-import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, pickedLines, setPicked } from '../cart.js?v=202612052158';
-import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612052158';
-import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, IDEA_HEAD, paintCountdown } from '../ui.js?v=202612052158';
-import { SEED } from '../seed.js?v=202612052158';
-import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612052158';
+import { loadCatalog } from '../api.js?v=202612070215';
+import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, pickedLines, setPicked } from '../cart.js?v=202612070215';
+import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612070215';
+import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, IDEA_HEAD, paintCountdown, icon } from '../ui.js?v=202612070215';
+import { SEED } from '../seed.js?v=202612070215';
+import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612070215';
+import { placeStored, placeLine, UPLOAD_TIP } from '../placer.js?v=202612070215';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -12,7 +13,7 @@ try { cat = await loadCatalog(); } catch { fatal(page, 'We couldn’t load your 
 renderChrome('cart', cat.settings);
 const idx = indexCatalog(cat);
 
-const img = d => (d?.images?.length ? thumbOf(d) : IDEA_HEAD);
+const img = d => (d ? thumbOf(d) : IDEA_HEAD);
 
 function draw() {
   let cart = getCart();
@@ -53,13 +54,17 @@ function draw() {
         <div class="tot"><span>Regular price</span><span>${rp(P.regular)}</span></div>
         ${P.savings ? `<div class="tot save"><span>Bundle savings</span><span>−${rp(P.savings)}</span></div>` : ''}
         <div class="tot big"><span>Total</span><span>${rp(P.total)}</span></div>
+        ${P.count && cat.settings.store_open ? `<a class="rolls-box" href="game.html">
+          <span class="dice-badge" aria-hidden="true">${icon.dice}</span>
+          <span><b>This order = ${P.count} dice roll${P.count === 1 ? '' : 's'}</b>
+          <small>One roll for every bookmark. Reach square 30 on the prize board to win a free bookmark.</small></span></a>` : ''}
         ${!picked.length ? '<p class="form-error" style="margin:14px 0 0">Tick at least one item to check out.</p>'
           : P.ok ? '' : '<p class="form-error" style="margin:14px 0 0">Fix the item marked in red before checking out.</p>'}
         ${cat.settings.store_open ? '' : `<p class="form-error" style="margin:14px 0 0"><span>${cat.settings.preorder_over ? 'Pre-order is closed. Thanks for stopping by!' : 'Orders are closed right now.'}</span>
           <span>Follow</span> <a href="https://instagram.com/${esc(cat.settings.instagram || 'bookwormera_')}" target="_blank" rel="noopener">@${esc(cat.settings.instagram || 'bookwormera_')}</a> <span>for the next drop.</span></p>`}
         ${some && picked.length ? '<p class="small" style="margin:14px 0 0">Only the ticked items are ordered. The rest stay in your cart for later.</p>' : ''}
         <a class="btn block" style="margin-top:18px" href="checkout.html" ${picked.length && P.ok && cat.settings.store_open ? '' : 'aria-disabled="true" onclick="return false"'}>Checkout</a>
-        <p class="small muted" style="margin:12px 0 0;text-align:center">Pay by QRIS/transfer or cash on pick-up.</p>
+        <p class="small muted" style="margin:12px 0 0;text-align:center">Pay by QRIS or transfer.</p>
         <p class="cd-line" data-countdown hidden></p>
       </aside>
     </div>`;
@@ -82,9 +87,10 @@ function singleRow(r) {
       <h3>${esc(d.title)}</h3>
       <p class="sub">${esc(r.category.name)} · ${rp(r.unit)} each</p>
       ${d.is_custom ? `
-        ${l.file ? `<div style="margin-top:8px"><span class="file-chip">${esc(fileChip(l.file))}<button type="button" data-unfile="${l.id}" aria-label="Remove design file">×</button></span></div>` : ''}
-        <textarea class="input" data-note="${l.id}" maxlength="500" style="margin-top:8px;min-height:60px;font-size:14px" placeholder="${l.file ? 'Anything to add? (optional)' : 'Describe your custom design'}" aria-label="${l.file ? 'Anything to add about your design' : 'Describe your custom design'}">${esc(l.note || '')}</textarea>
-        <label class="file-add">${l.file ? 'Replace design file' : 'Or upload your own design'}<input type="file" class="sr" accept="${DESIGN_ACCEPT}" data-file="${l.id}"></label>` : ''}
+        ${l.file ? `<div style="margin-top:8px"><span class="file-chip">${esc(fileChip(l.file))}<button type="button" data-unfile="${l.id}" aria-label="Remove design file">×</button></span>${placeLine(l.file, l.id)}</div>` : ''}
+        <textarea class="input" data-note="${l.id}" maxlength="500" style="margin-top:8px;min-height:60px" placeholder="${l.file ? 'Anything we should know? (optional)' : 'Describe your custom design'}" aria-label="${l.file ? 'Anything we should know about your design' : 'Describe your custom design'}">${esc(l.note || '')}</textarea>
+        <label class="file-add">${l.file ? 'Replace design file' : 'Or upload your own design'}<input type="file" class="sr" accept="${DESIGN_ACCEPT}" data-file="${l.id}"></label>
+        ${l.file ? '' : `<p class="small muted up-tip">${UPLOAD_TIP}</p>`}` : ''}
       ${r.problem ? `<p class="warn">${esc(r.problem)}</p>` : ''}
       <div class="row">
         <div data-line="${l.id}">${stepperHtml(r.qty, { min: 1, max: 200, sm: true })}</div>
@@ -129,6 +135,8 @@ page.addEventListener('click', async e => {
     const input = step.parentElement.querySelector('input');
     setQty(id, Math.max(1, +input.value + +step.dataset.step)); draw(); return;
   }
+  const pl = t.closest('[data-place]');
+  if (pl) { placeLineFile(pl.dataset.place); return; }
   const uf = t.closest('[data-unfile]');
   if (uf) { setFile(uf.dataset.unfile, null); draw(); return; }
   const rm = t.closest('[data-remove]');
@@ -160,10 +168,19 @@ page.addEventListener('change', e => {
     const f = fi.files[0]; if (!f) return;
     const bad = checkDesignFile(f);
     if (bad) { toast(esc(bad)); fi.value = ''; return; }
-    putFile(f).then(ref => { setFile(fi.dataset.file, ref); draw(); })
+    putFile(f).then(ref => { setFile(fi.dataset.file, ref); draw(); placeLineFile(fi.dataset.file); })
       .catch(() => toast('Your browser couldn’t keep this file. Send it to us on WhatsApp after ordering.'));
   }
 });
+// Place the uploaded design on the bookmark; the editor's note becomes the line's note.
+async function placeLineFile(id) {
+  const l = getCart().lines.find(x => x.id === id);
+  const d = l && idx.design[l.design];
+  if (!l?.file || !d) return;
+  const res = await placeStored(l.file, { category: d.category, note: l.note || '' });
+  if (!res) return;
+  setFile(id, res.ref); setNote(id, res.note); draw();
+}
 window.addEventListener('cart:change', () => { if (!page.contains(document.activeElement) || document.activeElement === document.body) draw(); });
 
 draw();

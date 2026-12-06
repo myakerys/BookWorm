@@ -1,10 +1,10 @@
 // Shared UI: header/footer, formatting, cards, toast, zoom lightbox, design picker.
-import { MODE, loadCatalog, api, myOrders } from './api.js?v=202612052158';
-import { SEED } from './seed.js?v=202612052158';
-import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612052158';
-import { startI18n, lang } from './i18n.js?v=202612052158';
-import { track, rememberRef } from './visit.js?v=202612052158';
-import { startLurker } from './lurker.js?v=202612052158';
+import { MODE, loadCatalog, api, myOrders, lastSettings } from './api.js?v=202612070215';
+import { SEED } from './seed.js?v=202612070215';
+import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612070215';
+import { startI18n, lang } from './i18n.js?v=202612070215';
+import { track, rememberRef } from './visit.js?v=202612070215';
+import { startLurker } from './lurker.js?v=202612070215';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -16,10 +16,14 @@ export const WORM = 'assets/img/brand/worm-full.webp';      // lines on the glas
 export const WORM_HEAD = 'assets/img/brand/worm-head.webp';   // cut-out: only for the logo and corners
 // Whole heads from the game (nothing cut off): pictures for custom designs and small thumbnails.
 export const IDEA_HEAD = 'assets/img/game/pink-head.webp';
-const IDEA_GREEN = 'assets/img/game/green-head.webp';
-// Pink and green worm peeking at "your idea" (the custom-design tile).
-export const ideaArt = (label = 'your idea', big = false) =>
-  `<div class="custom-tile${big ? ' big' : ''}"><span class="duo" aria-hidden="true"><img class="h-pink" src="${IDEA_HEAD}" alt=""><img class="h-green" src="${IDEA_GREEN}" alt=""></span><span class="lbl">${label}</span></div>`;
+export const IDEA_GREEN = 'assets/img/game/green-head.webp';
+// The custom bookmark's picture matches the product colour: green worm for clip-on, pink worm for magnetic.
+export const ideaHead = category => (category === 'clip' ? IDEA_GREEN : IDEA_HEAD);
+// Worm peeking at "your idea" (the custom-design tile). With a category: just that colour's worm; without: both.
+export const ideaArt = (label = 'your idea', big = false, category = '') =>
+  `<div class="custom-tile${big ? ' big' : ''}"><span class="duo${category ? ' solo' : ''}" aria-hidden="true">${category
+    ? `<img src="${ideaHead(category)}" alt="">`
+    : `<img class="h-pink" src="${IDEA_HEAD}" alt=""><img class="h-green" src="${IDEA_GREEN}" alt="">`}</span><span class="lbl">${label}</span></div>`;
 export const SIZE = '12 cm × 3 cm';   // same for clip-on and magnetic
 
 export const icon = {
@@ -40,7 +44,8 @@ export const waLink = (n, text) => `https://wa.me/${waNumber(n)}${text ? '?text=
 /* ---------------- page chrome ---------------- */
 let chromeBound = false;
 export function renderChrome(active, settings) {
-  const s = settings || {};
+  // pages draw the header straight away with the built-in settings: use the real ones from the last visit if we have them
+  const s = (settings === SEED.settings && lastSettings()) || settings || {};
   const head = document.getElementById('site-header');
   if (head) {
     head.innerHTML = `
@@ -112,6 +117,7 @@ export function renderChrome(active, settings) {
     chromeBound = true;
     rememberRef();
     track('view');
+    loadAhead();
     startLurker();   // Mean Green peeks in now and then
     window.addEventListener('cart:change', () => updateCartCount(true));
     document.addEventListener('click', e => {
@@ -313,7 +319,7 @@ async function sugShow(q) {
   box.innerHTML = found.length
     ? found.slice(0, 6).map((d, i) => `
         <a class="sug" role="option" id="sug-${i}" aria-selected="false" href="product.html?id=${encodeURIComponent(d.id)}">
-          <img src="${esc(d.images?.length ? thumbOf(d) : IDEA_HEAD)}" alt="" loading="lazy">
+          <img src="${esc(thumbOf(d))}" alt="" loading="lazy">
           <span><b>${esc(d.title)}</b><small>${d.author ? esc(d.author) + ' · ' : ''}${esc(catName(cat, d.category))}${d.available ? '' : ' · Sold out'}</small></span>
         </a>`).join('') +
       `<a class="sug all" role="option" id="sug-all" aria-selected="false" href="shop.html?q=${encodeURIComponent(q.trim())}">See all results for “${esc(q.trim())}”</a>`
@@ -323,15 +329,29 @@ async function sugShow(q) {
 }
 
 /* ---------------- product helpers ---------------- */
-export const thumbOf = d => d.thumb || d.images?.[0] || IDEA_HEAD;
+export const thumbOf = d => d.thumb || d.images?.[0] || ideaHead(d.category);
 export const catName = (cat, id) => cat.categories.find(c => c.id === id)?.name || id;
 export const priceOf = (cat, d) => cat.categories.find(c => c.id === d.category)?.price || 0;
 export const numLabel = d => (d.number ? 'No. ' + String(d.number).padStart(2, '0') : '');
 
+// Browsers that can (Chrome on Android, Edge…) start loading a shop page as soon as a finger lands on its link,
+// so it's ready by the time the finger lifts. Only browsing pages: never the cart, checkout, orders, game or staff page.
+function loadAhead() {
+  try {
+    if (!HTMLScriptElement.supports?.('speculationrules')) return;
+    const s = document.createElement('script');
+    s.type = 'speculationrules';
+    s.textContent = JSON.stringify({ prerender: [{
+      where: { or: [{ href_matches: '/' }, { href_matches: '/index.html' }, { href_matches: '/shop.html' }, { href_matches: '/product.html' }, { href_matches: '/bundle.html' }] },
+      eagerness: 'moderate' }] });
+    document.head.append(s);
+  } catch { /* just a speed-up */ }
+}
+
 export function productCard(d, cat, { add = true } = {}) {
   const price = priceOf(cat, d);
   const img = d.is_custom && !d.images?.length
-    ? ideaArt()
+    ? ideaArt('your idea', false, d.category)
     : `<img src="${esc(thumbOf(d))}" alt="${esc(d.title)} ${esc(catName(cat, d.category))} bookmark" loading="lazy">`;
   return `
     <article class="card cat-${esc(d.category)}">
@@ -346,7 +366,7 @@ export function productCard(d, cat, { add = true } = {}) {
       ${d.author ? `<p class="by book">${esc(d.author)}</p>` : ''}
       <div class="meta"><span class="price">${rp(price)}</span></div>
       ${add && d.available ? (d.is_custom
-        ? `<a class="btn sm alt add" href="product.html?id=${encodeURIComponent(d.id)}">Describe it</a>`
+        ? `<a class="btn sm add" href="product.html?id=${encodeURIComponent(d.id)}">Customise</a>`
         : `<div class="add-slot" data-slot="${esc(d.id)}">${addControl(d.id)}</div>`) : ''}
     </article>`;
 }
@@ -385,7 +405,7 @@ export function bundleCard(b, cat, regularOf) {
   const slotHtml = b.slots.map(s => `<span class="slot-ico ${esc(s)}"><i></i>${esc(catName(cat, s))}</span>`).join('<span>+</span>');
   return `
     <a class="bundle patch ${b.id === 'cm' ? 'pink' : b.slots[0] === 'clip' ? 'green' : 'clay'}" href="bundle.html?id=${encodeURIComponent(b.id)}">
-      <span class="badge save" style="align-self:flex-start">Save ${rp(reg - b.price)}</span>
+      <span class="b-patch">Save ${rp(reg - b.price)}</span>
       <h3 style="font-size:26px">${esc(b.name)}</h3>
       <div class="slots">${slotHtml}</div>
       ${b.blurb ? `<p style="margin:0" class="muted">${esc(b.blurb)}</p>` : ''}
@@ -393,6 +413,9 @@ export function bundleCard(b, cat, regularOf) {
       <span class="btn sm" style="align-self:flex-start;margin-top:6px">${b.available ? 'Choose designs' : 'Unavailable'}</span>
     </a>`;
 }
+
+// "+1 dice roll on the prize board": every bookmark ordered = one roll, so show it the moment it goes in the cart.
+export const rollNote = n => `<span class="roll-note">${icon.dice}<span>+${n} dice roll${n === 1 ? '' : 's'} on the prize board</span></span>`;
 
 /* ---------------- toast ---------------- */
 let toastTimer;
@@ -432,7 +455,7 @@ export function pickDesign(cat, category, current) {
     const opts = cat.designs.filter(d => d.category === category);
     const html = `<div class="pick-grid">${opts.map(d => `
       <button type="button" data-id="${esc(d.id)}" aria-pressed="${d.id === current}" ${d.available ? '' : 'disabled'}>
-        <span class="im">${d.is_custom && !d.images?.length ? `<img src="${IDEA_HEAD}" alt="" style="max-height:70px">` : `<img src="${esc(thumbOf(d))}" alt="" loading="lazy">`}</span>
+        <span class="im">${d.is_custom && !d.images?.length ? `<img class="idea" src="${ideaHead(d.category)}" alt="">` : `<img src="${esc(thumbOf(d))}" alt="" loading="lazy">`}</span>
         <span>${esc(d.title)}${d.available ? '' : ' (sold out)'}</span>
       </button>`).join('')}</div>`;
     const close = sheet(`Choose a ${catName(cat, category).toLowerCase()} design`, html, body => {

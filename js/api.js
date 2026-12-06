@@ -2,9 +2,9 @@
 //  • LIVE mode  — config.js has Supabase keys: real database, storage and login.
 //  • PREVIEW mode — no keys yet: everything is kept in this browser only, so the
 //    whole flow can be tried before the database exists. Nothing is sent anywhere.
-import { CONFIG, IS_LIVE } from './config.js?v=202612052158';
-import { SEED } from './seed.js?v=202612052158';
-import { priceCart, orderItems } from './pricing.js?v=202612052158';
+import { CONFIG, IS_LIVE } from './config.js?v=202612070215';
+import { SEED } from './seed.js?v=202612070215';
+import { priceCart, orderItems } from './pricing.js?v=202612070215';
 
 export const MODE = IS_LIVE ? 'live' : 'preview';
 
@@ -116,11 +116,23 @@ const live = {
   async rollDice(code, token) { const c = await sb(); return must(await c.rpc('roll_dice', { p_code: code, p_token: token })); },
   // Invite a friend: links the new order to the order code from the share link.
   async setOrderRef(code, token, ref) { const c = await sb(); return must(await c.rpc('set_order_ref', { p_code: code, p_token: token, p_ref: ref })); },
-  async track(p) { const c = await sb(); await c.rpc('track', { p }); },
+  // Sent straight (no database library needed), and with keepalive so it still arrives when the visitor is leaving the page.
+  async track(p) {
+    await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/track`, {
+      method: 'POST', keepalive: true,
+      headers: { apikey: CONFIG.SUPABASE_ANON_KEY, Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p }),
+    });
+  },
   admin: {
     async prizes() { const c = await sb(); return must(await c.rpc('admin_prizes')); },
     async stats(days) { const c = await sb(); return must(await c.rpc('admin_stats', { p_days: days })); },
+    async visits(days) { const c = await sb(); return must(await c.rpc('admin_visits', { p_days: days })); },
     async redeemPrize(id, redeemed) { const c = await sb(); must(await c.rpc('admin_redeem_prize', { p_id: id, p_redeemed: redeemed })); },
+    async me() { const c = await sb(); return must(await c.rpc('admin_me')); },
+    async team() { const c = await sb(); return must(await c.rpc('admin_team')); },
+    async changes(limit = 300) { const c = await sb(); return must(await c.rpc('admin_changes', { p_limit: limit })); },
+    async setMyName(name) { const c = await sb(); must(await c.rpc('set_my_name', { p_name: name })); },
     async session() {
       const c = await sb();
       const { data } = await c.auth.getSession();
@@ -234,7 +246,12 @@ const preview = {
   admin: {
     async prizes() { return []; },
     async stats() { return { visitors: 0, views: 0, mobile: 0, adders: 0, checkouts: 0, buyers: 0, days: [], items: [], sources: [], invites: 0 }; },
+    async visits() { return { pages: [], items: [], events: [], firsts: {} }; },
     async redeemPrize() { /* nothing in preview */ },
+    async me() { const u = read('bw_demo_admin', {}); return { name: u.name || '', owner: true }; },
+    async team() { const u = read('bw_demo_admin', {}); return [{ name: u.name || '', owner: true, me: true, since: new Date().toISOString() }]; },
+    async changes() { return []; },
+    async setMyName(name) { const u = read('bw_demo_admin', {}); u.name = name; write('bw_demo_admin', u); },
     async session() { return read('bw_demo_admin', null); },
     async signIn(email) { const u = { email: email || 'preview@bookworm', preview: true }; write('bw_demo_admin', u); return u; },
     async signOut() { localStorage.removeItem('bw_demo_admin'); },
@@ -277,14 +294,28 @@ function useWebp(v) {
 export async function loadCatalog({ fresh = false, raw = false } = {}) {
   const k = 'bw_cat_cache_' + MODE;
   const out = v => (raw ? v : (applyDeadline(v.settings), useWebp(v)));
+  // Kept on the device (not just this tab), so a visit that opens in a new tab is quick too.
+  const fetchAndKeep = async () => {
+    const v = await api.getCatalog();
+    try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), v })); } catch { /* ignore */ }
+    return v;
+  };
   if (!fresh && IS_LIVE) {
     try {
-      const c = JSON.parse(sessionStorage.getItem(k));
-      if (c && Date.now() - c.t < 60_000) return out(c.v);
+      const c = JSON.parse(localStorage.getItem(k));
+      const age = c ? Date.now() - c.t : Infinity;
+      if (age < 60_000) return out(c.v);
+      // Up to an hour old: show the page straight away with what we have, and quietly fetch the latest for the next
+      // page. (Checkout always loads fresh, and orders are checked against the live prices and stock.)
+      if (age < 60 * 60_000) { fetchAndKeep().catch(() => { /* try again next page */ }); return out(c.v); }
     } catch { /* ignore */ }
   }
-  const v = await api.getCatalog();
-  try { sessionStorage.setItem(k, JSON.stringify({ t: Date.now(), v })); } catch { /* ignore */ }
-  return out(v);
+  return out(await fetchAndKeep());
 }
-export function dropCatalogCache() { try { sessionStorage.removeItem('bw_cat_cache_' + MODE); } catch { /* ignore */ } }
+export function dropCatalogCache() { try { localStorage.removeItem('bw_cat_cache_' + MODE); } catch { /* ignore */ } }
+// The shop settings from the last visit (announcement, pre-order deadline…), so the top bar can be drawn right the
+// first time instead of with the built-in defaults and then again a moment later (which made every page jump).
+export function lastSettings() {
+  try { const c = JSON.parse(localStorage.getItem('bw_cat_cache_' + MODE)); if (c?.v?.settings) return applyDeadline({ ...c.v.settings }); } catch { /* ignore */ }
+  return null;
+}
