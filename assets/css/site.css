@@ -668,7 +668,7 @@ details.acc p { margin: 10px 0 0; color: var(--ink-soft); font-size: 15px; }
 .track div b { position: absolute; top: 8px; left: 10px; font-size: 14px; }
 .track div.done { background: var(--sage-soft); color: var(--ink); }
 .track div.now { background: var(--rose); color: var(--ink); }
-.track div.now::after { content: ""; position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; background: url(../img/brand/worm-head.webp) center / contain no-repeat; }
+.track div.now::after { content: ""; position: absolute; top: 5px; right: 6px; width: 26px; height: 26px; background: url(../img/game/pink-head.webp) center / contain no-repeat; }
 .status-pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; border: 1px solid transparent; }
 .st-pending { background: #f7e7c6; color: #6b4a07; }
 .st-confirmed { background: #dfe8f7; color: #22406b; }
@@ -1143,6 +1143,12 @@ body.game-page { overflow-x: clip;
 .howto li { margin: 4px 0; }
 .game-cta { display: grid; grid-template-columns: 54px 1fr auto; gap: 14px; align-items: center; padding: 16px 18px; margin: 0 0 18px; text-decoration: none; }
 .game-cta img { width: 54px; height: 80px; object-fit: contain; }
+.game-cta .cta-ladder { width: 54px; height: 80px; overflow: visible; }
+/* invite box: dice badge in the heading; WhatsApp across the top, Share + Copy side by side under it */
+.invite-h { display: flex; align-items: center; gap: 12px; }
+.invite-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.invite-btns .btn { justify-content: center; width: 100%; }
+.invite-btns .wa, .invite-btns.one .btn { grid-column: 1 / -1; }
 .game-cta b { display: block; font-size: 18px; }
 .game-cta small { display: block; color: var(--ink-soft); font-size: 14px; margin-top: 2px; }
 @media (prefers-reduced-motion: reduce) { #piece.anim, #piece.anim.slide { transition: none; } .dice.spin, .board-wrap.won, .prize.pop { animation: none; } }
