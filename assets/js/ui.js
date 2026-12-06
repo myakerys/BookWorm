@@ -1,10 +1,10 @@
 // Shared UI: header/footer, formatting, cards, toast, zoom lightbox, design picker.
-import { MODE, loadCatalog, api, myOrders, lastSettings } from './api.js?v=202612070130';
-import { SEED } from './seed.js?v=202612070130';
-import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612070130';
-import { startI18n, lang } from './i18n.js?v=202612070130';
-import { track, rememberRef } from './visit.js?v=202612070130';
-import { startLurker } from './lurker.js?v=202612070130';
+import { MODE, loadCatalog, api, myOrders, lastSettings } from './api.js?v=202612070300';
+import { SEED } from './seed.js?v=202612070300';
+import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612070300';
+import { startI18n, lang } from './i18n.js?v=202612070300';
+import { track, rememberRef } from './visit.js?v=202612070300';
+import { startLurker } from './lurker.js?v=202612070300';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -93,6 +93,7 @@ export function renderChrome(active, settings) {
               <li><a href="shop.html?c=mag">Magnetic bookmarks</a></li>
               <li><a href="shop.html?c=bundles">Bundles</a></li>
               <li><a href="order.html">Track my order</a></li>
+              ${installed() ? '' : '<li><button class="link foot-app" type="button" data-install>Get the Bookworm app</button></li>'}
             </ul>
           </div>
           <div>
@@ -119,6 +120,7 @@ export function renderChrome(active, settings) {
     track('view');
     loadAhead();
     startLurker();   // Mean Green peeks in now and then
+    appSetup();
     window.addEventListener('cart:change', () => updateCartCount(true));
     document.addEventListener('click', e => {
       if (!e.target.closest('#search-btn')) return;
@@ -148,6 +150,37 @@ export function renderChrome(active, settings) {
     });
   }
   startI18n();
+}
+
+/* ---------------- the Bookworm app (the site, installed on the home screen) ----------------
+   sw.js makes the site installable and keeps pages quick. "Get the Bookworm app" in the footer opens the phone's
+   own install window where there is one (Android Chrome, desktop Chrome/Edge), or shows how to add it (iPhone). */
+let installPrompt = null;
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+addEventListener('beforeinstallprompt', e => { installPrompt = e; });
+addEventListener('appinstalled', () => { installPrompt = null; document.querySelectorAll('[data-install]').forEach(b => b.closest('li')?.remove()); });
+function appSetup() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* the site works without it */ });
+  document.addEventListener('click', async e => {
+    if (!e.target.closest('[data-install]')) return;
+    if (installPrompt) {
+      const p = installPrompt; installPrompt = null;
+      try { await p.prompt(); return; } catch { /* fall through to the steps */ }
+    }
+    const share = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Share" style="vertical-align:-4px"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+    const steps = isIOS()
+      ? ['Open this page in Safari.', `Tap the Share button ${share} at the bottom of the screen.`, 'Scroll down and tap “Add to Home Screen”, then “Add”.']
+      : /Android/i.test(navigator.userAgent)
+        ? ['Open this page in Chrome.', 'Tap the menu (the three dots, top right).', 'Tap “Install app” or “Add to Home screen”.']
+        : ['Open this page in Chrome or Edge.', 'Click the install button at the right end of the address bar, or open the browser menu and choose “Install Bookworm”.'];
+    sheet('Get the Bookworm app', `
+      <div class="app-sheet">
+        <img src="assets/img/brand/app-192.png" alt="" width="72" height="72">
+        <p>Bookworm on your home screen, opening like an app. It’s free and takes a few seconds.</p>
+      </div>
+      <ol class="app-steps">${steps.map(s => `<li>${s}</li>`).join('')}</ol>`);
+  });
 }
 
 /* ---------------- pre-order countdown (set in the staff page: Shop settings → Pre-order closes) ---------------- */

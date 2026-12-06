@@ -3,8 +3,8 @@
 //   { id, kind: 'single', design, qty, note, file? }
 //   { id, kind: 'bundle', bundle, sets: [[{ design, note, file? }, ...], ...] }   (qty = sets.length)
 // file = { id, name, type, size }: the customer's own design, kept in IndexedDB (see files.js).
-import { deleteFile } from './files.js?v=202612070130';
-import { track } from './visit.js?v=202612070130';
+import { deleteFile } from './files.js?v=202612070300';
+import { track } from './visit.js?v=202612070300';
 const KEY = 'bw_cart_v2';
 
 const uid = () => Math.random().toString(36).slice(2, 9);

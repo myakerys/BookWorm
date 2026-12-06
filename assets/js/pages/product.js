@@ -1,12 +1,12 @@
-import { loadCatalog, myOrders } from '../api.js?v=202612070130';
-import { lang } from '../i18n.js?v=202612070130';
-import { addSingle, singleQty } from '../cart.js?v=202612070130';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612070130';
+import { loadCatalog, myOrders } from '../api.js?v=202612070300';
+import { lang } from '../i18n.js?v=202612070300';
+import { addSingle, singleQty } from '../cart.js?v=202612070300';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612070300';
 import { $, $$, esc, rp, renderChrome, productCard, lightbox, toast, thumbOf, params, fatal, lines2br, numLabel,
-  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, SIZE, rollNote } from '../ui.js?v=202612070130';
-import { SEED } from '../seed.js?v=202612070130';
-import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612070130';
-import { placeDesign, canPlace, withPlacement } from '../placer.js?v=202612070130';
+  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, SIZE, rollNote } from '../ui.js?v=202612070300';
+import { SEED } from '../seed.js?v=202612070300';
+import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612070300';
+import { placeDesign, canPlace, withPlacement } from '../placer.js?v=202612070300';
 
 renderChrome('shop', SEED.settings);
 const page = $('#page');

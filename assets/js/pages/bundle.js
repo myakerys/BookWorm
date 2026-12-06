@@ -1,10 +1,10 @@
-import { loadCatalog } from '../api.js?v=202612070130';
-import { getCart, putBundle } from '../cart.js?v=202612070130';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612070130';
-import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, catName } from '../ui.js?v=202612070130';
-import { SEED } from '../seed.js?v=202612070130';
-import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612070130';
-import { placeStored, placeLine, UPLOAD_TIP_SHORT } from '../placer.js?v=202612070130';
+import { loadCatalog } from '../api.js?v=202612070300';
+import { getCart, putBundle } from '../cart.js?v=202612070300';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612070300';
+import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, catName } from '../ui.js?v=202612070300';
+import { SEED } from '../seed.js?v=202612070300';
+import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612070300';
+import { placeStored, placeLine, UPLOAD_TIP_SHORT } from '../placer.js?v=202612070300';
 
 renderChrome('bundles', SEED.settings);
 const page = $('#page');

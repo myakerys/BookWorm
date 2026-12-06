@@ -1,10 +1,10 @@
-import { loadCatalog } from '../api.js?v=202612070130';
-import { addSingle } from '../cart.js?v=202612070130';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612070130';
-import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, lines2br, rollNote } from '../ui.js?v=202612070130';
-import { SEED } from '../seed.js?v=202612070130';
-import { lang } from '../i18n.js?v=202612070130';
-import { SFX, audio, soundOn, setSound, speakerIcon } from '../sfx.js?v=202612070130';
+import { loadCatalog } from '../api.js?v=202612070300';
+import { addSingle } from '../cart.js?v=202612070300';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612070300';
+import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, lines2br, rollNote } from '../ui.js?v=202612070300';
+import { SEED } from '../seed.js?v=202612070300';
+import { lang } from '../i18n.js?v=202612070300';
+import { SFX, audio, soundOn, setSound, speakerIcon } from '../sfx.js?v=202612070300';
 
 /* ---------- what's new: a thin strip under the pre-order bar ----------
    Tells visitors who came before something changed (they may have played the game before the comic existed).
@@ -64,6 +64,7 @@ $('#bundle-list').innerHTML = cat.bundles.filter(b => b.available).map(b => bund
 $('#about-text').innerHTML = lines2br(s.about || '');
 $('#step4').innerHTML = `${esc(s.pickup_label)}${s.pickup_detail ? ' (' + esc(s.pickup_detail) + ')' : ''}${s.delivery_enabled ? ',<br>or delivered around UB.' : '.'}`;
 if (s.instagram) for (const a of document.querySelectorAll('#ig-link, #games-ig')) { a.href = `https://instagram.com/${encodeURIComponent(s.instagram)}`; a.textContent = '@' + s.instagram; }
+if (s.instagram && $('#tease-ig')) $('#tease-ig').href = `https://instagram.com/${encodeURIComponent(s.instagram)}`;   // the "Something is coming" teaser
 renderChrome('home', s);
 news();   // the header was just drawn again, so put the update strip back
 // Opened from a link to a section (About from another page): the browser jumps there straight away, but the products

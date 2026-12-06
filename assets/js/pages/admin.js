@@ -1,9 +1,9 @@
 // Staff dashboard: orders, products, bundles & prices, settings, QR code.
-import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612070130';
-import { CONFIG } from '../config.js?v=202612070130';
-import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612070130';
-import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612070130';
-import { dontTrackThisBrowser } from '../visit.js?v=202612070130';
+import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612070300';
+import { CONFIG } from '../config.js?v=202612070300';
+import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612070300';
+import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612070300';
+import { dontTrackThisBrowser } from '../visit.js?v=202612070300';
 
 const app = $('#app');
 const STATUSES = ['pending', 'confirmed', 'processing', 'completed', 'cancelled'];
@@ -309,7 +309,7 @@ async function onCollect(e) {
 let statDays = 7;
 const nameOf = id => cat.designs.find(d => d.id === id)?.title || (cat.bundles.find(b => b.id === id) ? cat.bundles.find(b => b.id === id).name + ' bundle' : id);
 const picOf = id => { const d = cat.designs.find(x => x.id === id); return d ? thumbOf(d) : WORM_HEAD; };
-const SOURCE_NAMES = { direct: 'Direct / WhatsApp chat', invite: 'Invite links', instagram: 'Instagram', whatsapp: 'WhatsApp', google: 'Google',
+const SOURCE_NAMES = { direct: 'Direct / WhatsApp chat', invite: 'Invite links', app: 'Bookworm app (home screen)', instagram: 'Instagram', whatsapp: 'WhatsApp', google: 'Google',
   facebook: 'Facebook', 'x / twitter': 'X / Twitter', tiktok: 'TikTok', linktree: 'Linktree', bing: 'Bing', line: 'LINE' };
 async function renderStats() {
   const v = $('#view'); if (!v) return;

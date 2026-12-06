@@ -2,9 +2,9 @@
 //  • LIVE mode  — config.js has Supabase keys: real database, storage and login.
 //  • PREVIEW mode — no keys yet: everything is kept in this browser only, so the
 //    whole flow can be tried before the database exists. Nothing is sent anywhere.
-import { CONFIG, IS_LIVE } from './config.js?v=202612070130';
-import { SEED } from './seed.js?v=202612070130';
-import { priceCart, orderItems } from './pricing.js?v=202612070130';
+import { CONFIG, IS_LIVE } from './config.js?v=202612070300';
+import { SEED } from './seed.js?v=202612070300';
+import { priceCart, orderItems } from './pricing.js?v=202612070300';
 
 export const MODE = IS_LIVE ? 'live' : 'preview';
 

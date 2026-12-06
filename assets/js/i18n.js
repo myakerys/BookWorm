@@ -63,6 +63,20 @@ const T = {
   'Magnets hold your page, and your grocery list too.': 'Magnetnya menahan halamanmu, juga daftar belanjaanmu.',
   'Clip-ons ride on ties, lanyards and bag straps.': 'Clip-on bisa nempel di dasi, lanyard, dan tali tas.',
   'Find yours': 'Cari punyamu', 'About us': 'Tentang kami',
+  // the Bookworm app (footer button + how-to sheet)
+  'Get the Bookworm app': 'Dapatkan aplikasi Bookworm',
+  'Bookworm on your home screen, opening like an app. It’s free and takes a few seconds.': 'Bookworm di layar utama HP-mu, terbuka seperti aplikasi. Gratis dan cuma butuh beberapa detik.',
+  'Open this page in Safari.': 'Buka halaman ini di Safari.', 'Tap the Share button': 'Ketuk tombol Bagikan',
+  'at the bottom of the screen.': 'di bagian bawah layar.',
+  'Scroll down and tap “Add to Home Screen”, then “Add”.': 'Gulir ke bawah dan ketuk “Tambah ke Layar Utama”, lalu “Tambah”.',
+  'Open this page in Chrome.': 'Buka halaman ini di Chrome.', 'Tap the menu (the three dots, top right).': 'Ketuk menu (titik tiga, kanan atas).',
+  'Tap “Install app” or “Add to Home screen”.': 'Ketuk “Instal aplikasi” atau “Tambahkan ke Layar utama”.',
+  'Open this page in Chrome or Edge.': 'Buka halaman ini di Chrome atau Edge.',
+  'Click the install button at the right end of the address bar, or open the browser menu and choose “Install Bookworm”.': 'Klik tombol instal di ujung kanan kolom alamat, atau buka menu browser dan pilih “Instal Bookworm”.',
+  // "Something is coming" teaser (home page)
+  'Something is': 'Sesuatu akan', 'coming': 'datang',
+  'We can’t say what it is yet. Follow us so you’re the first to know.': 'Belum bisa kami kasih tahu sekarang. Follow kami biar kamu yang pertama tahu.',
+  'Follow us on Instagram': 'Follow kami di Instagram',
   // shop
   'Your cart · Bookworm': 'Keranjang · Bookworm', 'Build a bundle · Bookworm': 'Buat paket · Bookworm',
   'Your order · Bookworm': 'Pesananmu · Bookworm', 'Bookmark · Bookworm': 'Pembatas buku · Bookworm',

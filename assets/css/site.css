@@ -474,6 +474,22 @@ h3 { font-size: 21px; letter-spacing: -0.02em; }
   background: #f3e27a; color: var(--ink); font-size: 14px; font-weight: 800; line-height: 1.2; white-space: nowrap;
   transform: rotate(5deg); box-shadow: 2px 3px 0 var(--ink); }
 .bundle .b-patch::after { content: ""; position: absolute; inset: 3px; border: 1.5px dashed rgba(74,29,36,.45); border-radius: 5px; pointer-events: none; }
+/* "Something is coming" teaser on the home page: centred, with the same yellow script as the Instagram teaser posts */
+.tease .wrap { text-align: center; }
+.tease h2 { font-size: clamp(38px, 8vw, 64px); }
+.tease h2 .script { color: #f3e27a; text-shadow: 2px 3px 0 var(--ink); padding: 0 .08em; }
+.tease .lede { margin: 12px auto 22px; max-width: 34ch; }
+/* two big soft question marks behind it (decoration only, in the same rose as the rest of the band) */
+.tease { position: relative; overflow: hidden; }
+.tease .wrap { position: relative; z-index: 1; }
+.tease::before, .tease::after { content: "?"; position: absolute; top: 50%; font-family: var(--script); line-height: 1; color: var(--rose); opacity: .55; pointer-events: none; }
+.tease::before { left: 6%; font-size: clamp(120px, 18vw, 200px); transform: translateY(-58%) rotate(-14deg); }
+.tease::after { right: 6%; font-size: clamp(170px, 26vw, 300px); transform: translateY(-46%) rotate(12deg); }
+/* phones: pushed out into the corners so they don't sit behind the text */
+@media (max-width: 719px) {
+  .tease::before { top: 0; left: -10px; font-size: 110px; transform: translateY(-14%) rotate(-14deg); }
+  .tease::after { top: auto; bottom: 0; right: -12px; font-size: 160px; transform: translateY(22%) rotate(12deg); }
+}
 .bundle .slots { display: flex; align-items: center; gap: 8px; font-weight: 700; flex-wrap: wrap; }
 .slot-ico { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; background: var(--white); border: 1px solid var(--line); font-size: 14px; }
 .slot-ico i { width: 10px; height: 22px; border-radius: 3px; display: inline-block; }
@@ -524,6 +540,13 @@ h3 { font-size: 21px; letter-spacing: -0.02em; }
 .foot .brand img { width: 56px; }
 .foot .brand b { font-size: 28px; letter-spacing: -0.05em; color: #fff; }
 .foot small { display: block; margin-top: 32px; opacity: .7; }
+/* "Get the Bookworm app" (footer) and its how-to sheet */
+.site-footer .foot-app { font: inherit; color: #f3e27a; font-weight: 700; text-align: left; }
+.app-sheet { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.app-sheet img { border-radius: 18px; border: 2px solid var(--ink); flex: none; }
+.app-sheet p { margin: 0; }
+.app-steps { margin: 0; padding-left: 22px; display: grid; gap: 10px; }
+.app-steps li { padding-left: 4px; }
 
 /* ---------- product page ---------- */
 .crumbs { font-size: 14px; color: var(--ink-soft); padding: 18px 0 0; display: flex; gap: 6px; flex-wrap: wrap; }
