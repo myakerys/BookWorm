@@ -2,9 +2,9 @@
 //  • LIVE mode  — config.js has Supabase keys: real database, storage and login.
 //  • PREVIEW mode — no keys yet: everything is kept in this browser only, so the
 //    whole flow can be tried before the database exists. Nothing is sent anywhere.
-import { CONFIG, IS_LIVE } from './config.js?v=202612061841';
-import { SEED } from './seed.js?v=202612061841';
-import { priceCart, orderItems } from './pricing.js?v=202612061841';
+import { CONFIG, IS_LIVE } from './config.js?v=202612061945';
+import { SEED } from './seed.js?v=202612061945';
+import { priceCart, orderItems } from './pricing.js?v=202612061945';
 
 export const MODE = IS_LIVE ? 'live' : 'preview';
 
@@ -286,14 +286,28 @@ function useWebp(v) {
 export async function loadCatalog({ fresh = false, raw = false } = {}) {
   const k = 'bw_cat_cache_' + MODE;
   const out = v => (raw ? v : (applyDeadline(v.settings), useWebp(v)));
+  // Kept on the device (not just this tab), so a visit that opens in a new tab is quick too.
+  const fetchAndKeep = async () => {
+    const v = await api.getCatalog();
+    try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), v })); } catch { /* ignore */ }
+    return v;
+  };
   if (!fresh && IS_LIVE) {
     try {
-      const c = JSON.parse(sessionStorage.getItem(k));
-      if (c && Date.now() - c.t < 60_000) return out(c.v);
+      const c = JSON.parse(localStorage.getItem(k));
+      const age = c ? Date.now() - c.t : Infinity;
+      if (age < 60_000) return out(c.v);
+      // Up to an hour old: show the page straight away with what we have, and quietly fetch the latest for the next
+      // page. (Checkout always loads fresh, and orders are checked against the live prices and stock.)
+      if (age < 60 * 60_000) { fetchAndKeep().catch(() => { /* try again next page */ }); return out(c.v); }
     } catch { /* ignore */ }
   }
-  const v = await api.getCatalog();
-  try { sessionStorage.setItem(k, JSON.stringify({ t: Date.now(), v })); } catch { /* ignore */ }
-  return out(v);
+  return out(await fetchAndKeep());
 }
-export function dropCatalogCache() { try { sessionStorage.removeItem('bw_cat_cache_' + MODE); } catch { /* ignore */ } }
+export function dropCatalogCache() { try { localStorage.removeItem('bw_cat_cache_' + MODE); } catch { /* ignore */ } }
+// The shop settings from the last visit (announcement, pre-order deadline…), so the top bar can be drawn right the
+// first time instead of with the built-in defaults and then again a moment later (which made every page jump).
+export function lastSettings() {
+  try { const c = JSON.parse(localStorage.getItem('bw_cat_cache_' + MODE)); if (c?.v?.settings) return applyDeadline({ ...c.v.settings }); } catch { /* ignore */ }
+  return null;
+}

@@ -24,6 +24,7 @@ const T = {
   'Pre-order open 5–7 Dec 2026 · Pick-up 11 Dec at FIB A UB': 'Pre-order dibuka 5–7 Des 2026 · Ambil 11 Des di FIB A UB',
   'Self pick-up at FIB A UB': 'Ambil sendiri di FIB A UB',
   'Delivery within the UB area': 'Antar di sekitar UB',
+  'Free delivery around UB': 'Gratis antar di sekitar UB',
   'A small bookmark shop from Malang, made by readers for readers.': 'Toko pembatas buku kecil dari Malang, dibuat oleh pembaca untuk pembaca.',
   'Every design starts from a book we love.': 'Setiap desain berawal dari buku yang kami cintai.',
   // catalogue
@@ -213,16 +214,17 @@ const T = {
   '…Fine. I’ll count slowly. You get a head start.': '…Baiklah. Aku menghitung pelan. Kamu dapat start duluan.',
   'They call me Mean Green. I eat bookworms who never finish their books.': 'Namaku Mean Green. Aku memakan kutu buku yang tidak pernah menamatkan bukunya.',
   'Hide and seek. Tonight. In the library.': 'Petak umpet. Malam ini. Di perpustakaan.', 'If I find you… CHOMP.': 'Kalau aku menemukanmu… NYAM.',
-  'I WILL find you.': 'Aku PASTI menemukanmu.', 'Womp womp.': 'Womp womp.',
-  'Come on, let me read it. It’s just 67 pages.': 'Ayolah, biar aku baca. Cuma 67 halaman.',
-  'No—': 'Nggak—',
-  'This hill was promised to me 3,000 years ago. The book too.': 'Bukit ini dijanjikan untukku 3.000 tahun lalu. Bukunya juga.',
+  // the comic (Chapter 1): casual, like people talk
+  'I WILL find you.': 'Kucari kau nanti!', 'Womp womp.': 'Womp womp.',
+  'Come on, let me read it. It’s just 67 pages.': 'Ayolah, pinjem bentar. Cuma 67 halaman kok.',
+  'No—': 'Gak—',
+  'This hill was promised to me 3,000 years ago. The book too.': 'Bukit ini udah dijanjiin buat aku 3.000 tahun lalu. Bukunya juga.',
   'Source?': 'Sumber?', 'My source is the voices in the hill.': 'Sumberku adalah suara-suara di dalam bukit.',
   'Can I borrow it? I’ll give it back in 3,000 years.': 'Boleh pinjam? Nanti kukembalikan 3.000 tahun lagi.', '…Deal. Wait. Where are you going?': '…Oke. Eh. Mau ke mana kamu?',
   '…Maybe. Come back and we’ll talk about it.': '…Mungkin. Balik sini, kita bicarakan.',
   'The pink worm grabbed the book and ran.': 'Si cacing pink menyambar bukunya dan kabur.',
-  'Square 30. The air is thin up here.': 'Kotak 30. Udaranya tipis di atas sini.', 'Oh. A book. On a hill. Normal.': 'Oh. Buku. Di atas bukit. Normal.',
-  'Something had been living in the hill. For years.': 'Ada sesuatu yang tinggal di dalam bukit. Sudah bertahun-tahun.',
+  'Square 30. The air is thin up here.': 'Kotak 30. Di atas sini udaranya tipis.', 'Oh. A book. On a hill. Normal.': 'Lho. Ada buku. Di atas bukit. Wajar sih.',
+  'Something had been living in the hill. For years.': 'Ternyata ada yang tinggal di dalam bukit. Udah bertahun-tahun.',
   'I have been inside this hill for 400 years. That book is mine.': 'Aku sudah 400 tahun di dalam bukit ini. Buku itu punyaku.',
   'Say something.': 'Jawab sesuatu.',
   'No. It’s mine now. I licked it.': 'Nggak. Sekarang punyaku. Sudah kujilat.', 'You LICKED it?! Run. I’m counting FAST.': 'Kamu JILAT?! Lari. Aku menghitung CEPAT.',
@@ -245,7 +247,7 @@ const T = {
   'New': 'Baru', 'Close this update': 'Tutup kabar ini',
   'Next chapter →': 'Bab berikutnya →', '↻ Replay': '↻ Putar ulang', 'Read the comic again': 'Baca komiknya lagi', 'Win at least once to unlock the comic.': 'Menang minimal sekali untuk membuka komiknya.',
   'Win at least once to unlock the comic': 'Menang minimal sekali untuk membuka komiknya', 'Comic locked: win at least once to unlock it': 'Komik terkunci: menang minimal sekali untuk membukanya', 'Bookworm comic': 'Komik Bookworm', 'Turn the page': 'Balik halaman',
-  'He’s still looking. Follow us so you don’t miss it.': 'Dia masih mencari. Follow kami biar nggak ketinggalan.',
+  'He’s still looking. Follow us so you don’t miss it.': 'Dia masih nyariin. Follow kami biar gak ketinggalan.',
   'Chapter 2 is open.': 'Bab 2 terbuka.', 'Accept the challenge →': 'Terima tantangannya →', 'Maybe later': 'Nanti saja',
   'Hide and seek · Bookworm': 'Petak umpet · Bookworm',
   'Mean Green is counting. Pick a hiding spot before he opens his eyes.': 'Mean Green sedang menghitung. Pilih tempat sembunyi sebelum dia membuka mata.',
@@ -279,6 +281,14 @@ const T = {
   'Your free bookmark code is ready.': 'Kode pembatas buku gratismu sudah siap.', 'Play': 'Main', 'See board': 'Lihat papan',
   'No dice left. Every bookmark you order gives you another roll.': 'Dadunya habis. Setiap pembatas buku yang kamu pesan memberi satu lemparan lagi.',
   'The board game needs the live database.': 'Permainan papan butuh database yang aktif.',
+  // design page "How it works" + cart dice line
+  'Clips onto the edge of the page, so it won’t slip out.': 'Dijepit di pinggir halaman, jadi gak bakal jatuh.',
+  'Clip it on your tote, tie, lanyard or notebook too.': 'Bisa dijepit juga di tote bag, dasi, lanyard, atau buku catatan.',
+  'Folds over the page and the magnet holds it, so it stays put, even in your bag.': 'Dilipat di halaman dan ditahan magnet, jadi gak geser, bahkan di dalam tas.',
+  'Sticks on your fridge or anything metal between reads.': 'Bisa ditempel di kulkas atau benda besi lain saat lagi gak baca.',
+  'Your own design, made to match your book.': 'Desainmu sendiri, dibuat cocok sama bukumu.',
+  'Designed for the book, not a random bookmark that doesn’t match.': 'Didesain khusus buat bukunya, bukan pembatas buku random yang gak nyambung.',
+  'One roll for every bookmark. Reach square 30 on the prize board to win a free bookmark.': 'Satu lemparan untuk setiap pembatas buku. Capai kotak 30 di papan hadiah untuk dapat pembatas buku gratis.',
   // errors from the server
   'Orders are closed right now. Follow @bookwormera_ for the next drop.': 'Pesanan sedang ditutup. Follow @bookwormera_ untuk drop berikutnya.',
   'Choose pick-up or delivery.': 'Pilih ambil sendiri atau diantar.', 'Choose how you’d like to pay.': 'Pilih cara bayarmu.',
@@ -315,6 +325,8 @@ const P = [
   [/^Remove bundle (\d+)$/, 'Hapus paket $1'],
   [/^Image (\d+)$/, 'Gambar $1'],
   [/^(\d+) rolls? left$/, 'Sisa $1 lemparan'],
+  [/^\+(\d+) dice rolls? on the prize board$/, '+$1 lemparan dadu di papan hadiah'],
+  [/^This order = (\d+) dice rolls?$/, 'Pesanan ini = $1 lemparan dadu'],
   [/^You rolled a (\d)\.$/, 'Kamu dapat $1.'],
   [/^A ladder! Up to square (\d+)\.$/, 'Ada tangga! Naik ke kotak $1.'],
   [/^Oh no, the green worm! Down to square (\d+)\.$/, 'Yah, cacing hijau! Turun ke kotak $1.'],
@@ -375,7 +387,7 @@ const HP = [
 
 // dates and the shop's own pick-up wording inside longer text
 const SUBS = [
-  [/Self pick-up at /g, 'Ambil sendiri di '], [/Delivery within the UB area/g, 'Antar di sekitar UB'],
+  [/Self pick-up at /g, 'Ambil sendiri di '], [/Delivery within the UB area/g, 'Antar di sekitar UB'], [/Free delivery around UB/g, 'Gratis antar di sekitar UB'],
   [/\bMay\b/g, 'Mei'], [/\bAug\b/g, 'Agu'], [/\bOct\b/g, 'Okt'], [/\bDec\b/g, 'Des'],
 ];
 

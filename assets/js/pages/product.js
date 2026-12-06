@@ -1,11 +1,11 @@
-import { loadCatalog, myOrders } from '../api.js?v=202612061841';
-import { lang } from '../i18n.js?v=202612061841';
-import { addSingle, singleQty } from '../cart.js?v=202612061841';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612061841';
+import { loadCatalog, myOrders } from '../api.js?v=202612061945';
+import { lang } from '../i18n.js?v=202612061945';
+import { addSingle, singleQty } from '../cart.js?v=202612061945';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612061945';
 import { $, $$, esc, rp, renderChrome, productCard, lightbox, toast, thumbOf, params, fatal, lines2br, numLabel,
-  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, SIZE } from '../ui.js?v=202612061841';
-import { SEED } from '../seed.js?v=202612061841';
-import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612061841';
+  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, SIZE, rollNote } from '../ui.js?v=202612061945';
+import { SEED } from '../seed.js?v=202612061945';
+import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612061945';
 
 renderChrome('shop', SEED.settings);
 const page = $('#page');
@@ -29,6 +29,26 @@ const pairBundle = cat.bundles.filter(b => b.available && b.slots.includes(d.cat
   .sort((a, b) => (bundleRegular(b, idx) - b.price) - (bundleRegular(a, idx) - a.price))
   .find(b => new Set(b.slots).size > 1) || cat.bundles.find(b => b.available && b.slots.includes(d.category));
 document.title = `${d.title} · ${c.name} bookmark · Bookworm`;
+
+// "How it works": what the bookmark does, with little drawn icons in the shop's colours.
+const ICO = {
+  clip: '<path d="M9.5 7.5v8a2.5 2.5 0 0 0 5 0V6a4 4 0 0 0-8 0v10a5.5 5.5 0 0 0 11 0V8"/>',
+  magnet: '<path class="f" d="M5.5 4h4.5v3.5H5.5zM14 4h4.5v3.5H14z"/><path d="M5.5 4h4.5v8a2 2 0 0 0 4 0V4h4.5v8a6.5 6.5 0 0 1-13 0z"/>',
+  tote: '<path class="f2" d="M5 9h14l-1.1 11H6.1z"/><path d="M5 9h14l-1.1 11H6.1z"/><path d="M9 9V7a3 3 0 0 1 6 0v2"/>',
+  fridge: '<rect class="f2" x="6" y="3" width="12" height="18" rx="2.5"/><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M6 10h12M9 6v1.5M9 13v3"/><circle class="f" cx="14.5" cy="15.5" r="1.6"/>',
+  book: '<path d="M12 6.5C10 5 7 4.6 3.5 5v13.2c3.5-.4 6.3.1 8.5 1.6 2.2-1.5 5-2 8.5-1.6V5C17 4.6 14 5 12 6.5z"/><path d="M12 6.5v13.3"/><path class="f" d="M15 5.3v5.9l1.6-1.2 1.6 1.2V5"/>',
+};
+const PERKS = {
+  clip: [['clip', 'Clips onto the edge of the page, so it won’t slip out.'],
+    ['tote', 'Clip it on your tote, tie, lanyard or notebook too.']],
+  mag: [['magnet', 'Folds over the page and the magnet holds it, so it stays put, even in your bag.'],
+    ['fridge', 'Sticks on your fridge or anything metal between reads.']],
+};
+const perks = PERKS[c.id] ? [...PERKS[c.id],
+  ['book', d.is_custom ? 'Your own design, made to match your book.' : 'Designed for the book, not a random bookmark that doesn’t match.']] : null;
+const perksHtml = perks ? `<ul class="perks">${perks.map(([k, t], i) => `
+  <li><span class="perk-ico p${i}" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22">${ICO[k]}</svg></span><span>${t}</span></li>`).join('')}</ul>`
+  : `<p>${esc(c.blurb || '')}</p>`;
 
 page.innerHTML = `
   <div class="wrap">
@@ -97,7 +117,7 @@ page.innerHTML = `
             <span class="btn sm green">Bundle it</span></a>` : ''}
 
         <div class="accs">
-          <details class="acc" open><summary>How it works</summary><p>${esc(c.blurb || '')}</p></details>
+          <details class="acc" open><summary>How it works</summary>${perksHtml}</details>
           <details class="acc"><summary>Pre-order &amp; pick-up</summary><p>${esc(s.announcement || '')}<br>${esc(s.pickup_label)}${s.pickup_detail ? ' · ' + esc(s.pickup_detail) : ''}${s.delivery_enabled ? `<br>${esc(s.delivery_label)}` : ''}</p></details>
           <details class="acc"><summary>Payment</summary><p>Pay by QRIS or bank transfer and upload your proof.<br>Or pay cash when you collect.</p></details>
         </div>
@@ -199,7 +219,7 @@ $('#add').addEventListener('click', async () => {
   const qty = step ? step.get() : 1;
   addSingle(d.id, qty, note, file);
   if (d.is_custom) { $('#note').value = ''; picked = null; $('#dfile').value = ''; $('#dfile-name').textContent = 'PNG, JPG or PDF · max 15 MB'; }
-  toast(`<b>${qty} × ${esc(d.title)}</b> added · ${rp(c.price * qty)}`, { img: d.images.length ? thumbOf(d) : IDEA_HEAD, action: { href: 'cart.html', label: 'View cart' } });
+  toast(`<b>${qty} × ${esc(d.title)}</b> added · ${rp(c.price * qty)}${rollNote(qty)}`, { img: d.images.length ? thumbOf(d) : IDEA_HEAD, action: { href: 'cart.html', label: 'View cart' } });
 });
 
 // "✓ 2 already in your cart": so nobody adds the same one twice by accident

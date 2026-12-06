@@ -4,6 +4,11 @@
    quilt-board posters). Type: Bricolage Grotesque + Yellowtail
    (same as the original site) + Newsreader italic for books.
    ========================================================== */
+/* Going from page to page: a quick soft cross-fade instead of a hard cut (phones and browsers that support it;
+   the others just open the page as before). Parts that look the same on both pages, like the header, stay still. */
+@view-transition { navigation: auto; }
+::view-transition-group(root) { animation-duration: .28s; animation-timing-function: ease-out; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
 :root {
   color-scheme: light;
   --paper: #fbf6ef;
@@ -33,7 +38,9 @@
   --max: 1160px;
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: 84px; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 84px; scrollbar-gutter: stable; }   /* space for the scrollbar is always kept, so pages don't slide sideways while they load */
+/* links within the same page (About while already on the homepage) glide there instead of jumping */
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 body {
   margin: 0;
   font: 400 16px/1.5 var(--display);
@@ -432,6 +439,9 @@ h3 { font-size: 21px; letter-spacing: -0.02em; }
 
 /* filter chips */
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 24px; }
+/* room for the category buttons before they arrive, so the products don't get pushed down when they do */
+.chips:empty { min-height: 42px; }
+@media (max-width: 640px) { .chips:empty { min-height: 91px; } }
 .chip { border: 2px solid var(--ink); background: var(--white); border-radius: 999px; padding: 8px 16px; font-weight: 700; cursor: pointer; text-decoration: none; font-size: 15px; }
 .chip[aria-pressed="true"], .chip[aria-current="page"] { background: var(--ink); color: #fff; }
 .chip small { font-weight: 600; opacity: .7; margin-left: 4px; }
@@ -540,6 +550,15 @@ details.acc summary { font-weight: 800; cursor: pointer; list-style: none; displ
 details.acc summary::after { content: "+"; font-size: 22px; line-height: 1; }
 details.acc[open] summary::after { content: "–"; }
 details.acc p { margin: 10px 0 0; color: var(--ink-soft); font-size: 15px; }
+/* "How it works": drawn icons in little stitched patches */
+.perks { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+.perks li { display: flex; gap: 12px; align-items: center; color: var(--ink-soft); font-size: 15px; line-height: 1.4; }
+.perk-ico { flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--blush); border: 1.5px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+.perk-ico.p1 { background: var(--sage-soft); }
+.perk-ico.p2 { background: var(--clay-soft); }
+.perk-ico svg { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.perk-ico svg .f { fill: var(--rose-deep); }
+.perk-ico svg .f2 { fill: var(--white); stroke: none; }
 .accs { margin-top: 28px; }
 .note-field { margin-top: 18px; }
 
@@ -748,6 +767,17 @@ details.acc p { margin: 10px 0 0; color: var(--ink-soft); font-size: 15px; }
 .toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 120; width: min(440px, calc(100% - 24px)); background: var(--ink); color: #fff; border-radius: 16px; padding: 12px 12px 12px 14px; display: flex; gap: 12px; align-items: center; box-shadow: 0 10px 30px rgba(0,0,0,.25); animation: up .2s; }
 .toast img { width: 40px; height: 48px; object-fit: contain; background: var(--blush); border-radius: 8px; padding: 3px; }
 .toast p { margin: 0; flex: 1; font-size: 14px; line-height: 1.3; }
+/* "+1 dice roll on the prize board" inside the added-to-cart toast */
+.roll-note { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--rose); font-weight: 700; font-size: 13px; }
+.roll-note svg { width: 18px; height: 18px; flex: none; animation: dicepop .7s cubic-bezier(.3,1.6,.5,1) .15s both; }
+@keyframes dicepop { from { transform: rotate(-200deg) scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .roll-note svg { animation: none; } }
+/* cart: "This order = 3 dice rolls" */
+.rolls-box { display: flex; gap: 12px; align-items: center; margin-top: 16px; padding: 12px; border-radius: 14px; background: var(--blush); border: 1.5px dashed var(--stitch); color: var(--ink); text-decoration: none; }
+.rolls-box b { display: block; font-size: 15px; }
+.rolls-box small { display: block; color: var(--ink-soft); font-size: 13px; line-height: 1.35; margin-top: 2px; }
+.dice-badge { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--rose-deep); color: #fff; border: 1.5px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+.dice-badge svg { width: 22px; height: 22px; }
 .toast .btn { min-height: 38px; padding: 0 14px; font-size: 14px; box-shadow: none; border-color: #fff; }
 
 .spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--blush); border-top-color: var(--rose-deep); animation: spin .8s linear infinite; margin: 40px auto; }
@@ -858,7 +888,8 @@ html.comic-open { overflow: hidden; }
 /* text sizes follow the panel's width (cqi), so a phone page reads like a smaller copy of the computer one */
 .panel .cap { position: absolute; z-index: 3; left: 6px; top: 6px; max-width: calc(100% - 12px); padding: .3em .6em; border: 2px solid var(--ink); background: #f3e27a; font-size: clamp(8.5px, 4.4cqi, 12px); font-weight: 800; letter-spacing: .03em; text-transform: uppercase; line-height: 1.25; }
 .panel .bubble { position: absolute; z-index: 3; max-width: 74%; padding: .5em .75em; border: 2.5px solid var(--ink); border-radius: 1.2em; background: #fff; font-weight: 800; font-size: clamp(10px, 5.6cqi, 15px); line-height: 1.25; }
-.panel .bubble::after { content: ""; position: absolute; width: 14px; height: 14px; background: #fff; border: solid var(--ink); border-width: 0 2.5px 2.5px 0; }
+/* the tail sits under the words (z-index -1 inside the bubble), so it never covers the last line of text */
+.panel .bubble::after { content: ""; position: absolute; z-index: -1; width: 14px; height: 14px; background: #fff; border: solid var(--ink); border-width: 0 2.5px 2.5px 0; }
 .b-pink { right: 8px; top: 18%; } .b-pink::after { left: 18px; bottom: -9px; transform: rotate(45deg); }
 .b-green { left: 8px; top: 8px; } .b-green::after { right: 26px; bottom: -9px; transform: rotate(45deg); }
 /* comic scenery. Layers: sky (panel background) 0, heads 1, the hill 2 (so heads peek up from behind it), props 3.
@@ -995,6 +1026,44 @@ html.comic-open { overflow: hidden; }
   animation: slam .35s 1.3s cubic-bezier(.3, 1.8, .5, 1) both, shake .06s 1.65s linear 10; }
 @keyframes slam { from { scale: 3; opacity: 0; } 60% { opacity: 1; } }
 @media (min-width: 860px) { .game { grid-template-columns: minmax(0, 1.3fr) minmax(300px, .7fr); } }
+
+/* ---------- game page scenery: the comic's pale blue sky, and the board standing on its green hill ---------- */
+/* The sky starts in the header's own cream and turns blue below it, so the header looks the same as on every other page
+   (cream right against blue makes the cream look yellow). */
+body.game-page { overflow-x: clip;
+  background: linear-gradient(180deg, var(--paper) 0, #d7ebf2 230px, #bfe0f0 420px, #d3eaf4 700px, #e6f2f3 1000px, var(--paper) 1400px); }
+.game-page #page { position: relative; isolation: isolate; }
+/* paper-cut clouds drifting slowly across the sky */
+.clouds { position: absolute; z-index: -1; left: 50%; width: 100vw; translate: -50% 0; top: 60px; height: 360px; overflow: hidden; pointer-events: none; }
+.cloud { position: absolute; left: 0; display: block; width: 200px; animation: drift 140s linear infinite; }
+.cloud svg { display: block; width: 100%; height: auto; overflow: visible; fill: #fff; filter: drop-shadow(0 4px 0 rgba(120, 170, 200, .28)); }
+.cloud.c1 { top: 40px; width: 210px; animation-delay: -30s; }
+.cloud.c2 { top: 150px; width: 130px; opacity: .85; animation-duration: 190s; animation-delay: -120s; }
+.cloud.c3 { top: 20px; width: 160px; opacity: .9; animation-duration: 160s; animation-delay: -95s; }
+.cloud.c4 { top: 230px; width: 240px; opacity: .75; animation-duration: 220s; animation-delay: -10s; }
+@keyframes drift { from { translate: -260px 0; } to { translate: calc(100vw + 20px) 0; } }
+@media (prefers-reduced-motion: reduce) { .cloud { animation-play-state: paused; } }
+.game-page .game { position: relative; isolation: isolate; }
+/* the hill (drawn by drawHill in game.js): a far hill, a row of darker grass, then the front grass with its blades and
+   little flowers. It runs the full width of the screen. */
+.game-hill { position: absolute; z-index: -1; left: 50%; width: 100vw; translate: -50% 0; top: 200px; bottom: 0; overflow: hidden; pointer-events: none; }   /* top: set by game.js */
+.game-hill svg { display: block; width: 100%; height: auto; }   /* drawn 3000px tall; the box cuts off what isn't needed */
+/* the dice panel: a cream quilt patch with the board's dark outline, so it belongs with the board */
+.game-page .game-panel { background: var(--cream); border: 2px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); }
+/* Mean Green hides behind the dice panel and peeks over it now and then (wide screens: on phones the board is right above it) */
+@media (min-width: 860px) {
+  .game-page .game::after { content: ""; position: absolute; z-index: -1; top: -74px; right: 70px; width: 70px; height: 98px;
+    background: url(../img/game/green-head.webp) center top / contain no-repeat; filter: drop-shadow(2px 3px 0 rgba(43, 13, 19, .25));
+    transform-origin: 50% 100%; animation: notepeek 11s ease-in-out infinite; pointer-events: none; }
+}
+@keyframes notepeek {
+  0%, 48% { translate: 0 96px; rotate: 0deg; }
+  56% { translate: 0 0; rotate: 0deg; }
+  64% { rotate: -7deg; } 72% { rotate: 6deg; } 80% { translate: 0 0; rotate: 0deg; }
+  84% { translate: 0 -4px; }
+  90%, 100% { translate: 0 96px; }
+}
+@media (prefers-reduced-motion: reduce) { .game-page .game::after { animation: none; translate: 0 30px; } }
 .board-wrap { position: relative; width: 100%; max-width: 560px; margin: 0 auto; aspect-ratio: 5 / 6; border: 2px solid var(--ink); border-radius: 16px; overflow: hidden; box-shadow: 5px 5px 0 var(--ink); background: var(--cream); }
 .gboard { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(6, 1fr); }
 .gboard .sq::after { inset: 5px; }

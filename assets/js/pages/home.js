@@ -1,10 +1,10 @@
-import { loadCatalog } from '../api.js?v=202612061841';
-import { addSingle } from '../cart.js?v=202612061841';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612061841';
-import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, lines2br } from '../ui.js?v=202612061841';
-import { SEED } from '../seed.js?v=202612061841';
-import { lang } from '../i18n.js?v=202612061841';
-import { SFX, audio, soundOn, setSound } from '../sfx.js?v=202612061841';
+import { loadCatalog } from '../api.js?v=202612061945';
+import { addSingle } from '../cart.js?v=202612061945';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612061945';
+import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, lines2br, rollNote } from '../ui.js?v=202612061945';
+import { SEED } from '../seed.js?v=202612061945';
+import { lang } from '../i18n.js?v=202612061945';
+import { SFX, audio, soundOn, setSound } from '../sfx.js?v=202612061945';
 
 /* ---------- what's new: a thin strip under the pre-order bar ----------
    Tells visitors who came before something changed (they may have played the game before the comic existed).
@@ -66,6 +66,12 @@ $('#step4').innerHTML = `${esc(s.pickup_label)}${s.pickup_detail ? ' (' + esc(s.
 if (s.instagram) for (const a of document.querySelectorAll('#ig-link, #games-ig')) { a.href = `https://instagram.com/${encodeURIComponent(s.instagram)}`; a.textContent = '@' + s.instagram; }
 renderChrome('home', s);
 news();   // the header was just drawn again, so put the update strip back
+// Opened from a link to a section (About from another page): the browser jumps there straight away, but the products
+// above it fill in a moment later and push it down the page. Land on it again once they're in.
+if (location.hash.length > 1) {
+  const t = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (t) t.scrollIntoView({ block: 'start', behavior: 'instant' });
+}
 
 document.addEventListener('click', e => {
   const z = e.target.closest('[data-zoom]');
@@ -74,7 +80,7 @@ document.addEventListener('click', e => {
   if (a) {
     const d = idx.design[a.dataset.add];
     addSingle(d.id, 1);
-    toast(`<b>${esc(d.title)}</b> added · ${rp(idx.category[d.category].price)}`, { img: thumbOf(d), action: { href: 'cart.html', label: 'View cart' } });
+    toast(`<b>${esc(d.title)}</b> added · ${rp(idx.category[d.category].price)}${rollNote(1)}`, { img: thumbOf(d), action: { href: 'cart.html', label: 'View cart' } });
   }
 });
 

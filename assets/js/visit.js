@@ -1,7 +1,7 @@
 // Visit stats and invite links.
 // Stats: nothing personal is sent. Each device gets a random id, so the staff page can count visitors.
 // Not counted: the preview / local copy, and any browser that has signed in to the staff page.
-import { api, MODE, myOrders } from './api.js?v=202612061841';
+import { api, MODE, myOrders } from './api.js?v=202612061945';
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$|\.(localhost|test)$/.test(location.hostname);
 const ON = MODE === 'live' && !LOCAL;
@@ -45,9 +45,11 @@ let pv = '';   // this page view's random id, so its time on screen can be added
 export function track(kind, item = '') {
   try {
     if (!counting()) return;
+    // a page loaded ahead of time (see ui.js) only counts once the visitor actually opens it
+    if (document.prerendering) { document.addEventListener('prerenderingchange', () => track(kind, item), { once: true }); return; }
     let source = '';
     if (kind === 'view' && !store.get('bw_src', sessionStorage)) { source = whereFrom(); store.set('bw_src', source, sessionStorage); }
-    if (kind === 'view') { pv = newId(); onScreen = 0; sent = -1; since =document.visibilityState === 'visible' ? Date.now() : 0; }
+    if (kind === 'view') { pv = newId(); onScreen = 0; sent = -1; since = document.visibilityState === 'visible' ? Date.now() : 0; }
     const mobile = matchMedia('(max-width: 719px)').matches || /Mobi|Android|iPhone/i.test(navigator.userAgent);
     api.track({ visitor: visitor(), kind, page: pageName(), item: item || (kind === 'view' ? itemOnPage() : ''), source, mobile, pv: kind === 'view' ? pv : '' })
       .catch(() => { /* never mind */ });

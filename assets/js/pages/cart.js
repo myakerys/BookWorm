@@ -1,9 +1,9 @@
-import { loadCatalog } from '../api.js?v=202612061841';
-import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, pickedLines, setPicked } from '../cart.js?v=202612061841';
-import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612061841';
-import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, IDEA_HEAD, paintCountdown } from '../ui.js?v=202612061841';
-import { SEED } from '../seed.js?v=202612061841';
-import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612061841';
+import { loadCatalog } from '../api.js?v=202612061945';
+import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, pickedLines, setPicked } from '../cart.js?v=202612061945';
+import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612061945';
+import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, IDEA_HEAD, paintCountdown, icon } from '../ui.js?v=202612061945';
+import { SEED } from '../seed.js?v=202612061945';
+import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612061945';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -53,6 +53,10 @@ function draw() {
         <div class="tot"><span>Regular price</span><span>${rp(P.regular)}</span></div>
         ${P.savings ? `<div class="tot save"><span>Bundle savings</span><span>−${rp(P.savings)}</span></div>` : ''}
         <div class="tot big"><span>Total</span><span>${rp(P.total)}</span></div>
+        ${P.count && cat.settings.store_open ? `<a class="rolls-box" href="game.html">
+          <span class="dice-badge" aria-hidden="true">${icon.dice}</span>
+          <span><b>This order = ${P.count} dice roll${P.count === 1 ? '' : 's'}</b>
+          <small>One roll for every bookmark. Reach square 30 on the prize board to win a free bookmark.</small></span></a>` : ''}
         ${!picked.length ? '<p class="form-error" style="margin:14px 0 0">Tick at least one item to check out.</p>'
           : P.ok ? '' : '<p class="form-error" style="margin:14px 0 0">Fix the item marked in red before checking out.</p>'}
         ${cat.settings.store_open ? '' : `<p class="form-error" style="margin:14px 0 0"><span>${cat.settings.preorder_over ? 'Pre-order is closed. Thanks for stopping by!' : 'Orders are closed right now.'}</span>

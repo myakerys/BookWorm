@@ -1,10 +1,10 @@
 // Shared UI: header/footer, formatting, cards, toast, zoom lightbox, design picker.
-import { MODE, loadCatalog, api, myOrders } from './api.js?v=202612061841';
-import { SEED } from './seed.js?v=202612061841';
-import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612061841';
-import { startI18n, lang } from './i18n.js?v=202612061841';
-import { track, rememberRef } from './visit.js?v=202612061841';
-import { startLurker } from './lurker.js?v=202612061841';
+import { MODE, loadCatalog, api, myOrders, lastSettings } from './api.js?v=202612061945';
+import { SEED } from './seed.js?v=202612061945';
+import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612061945';
+import { startI18n, lang } from './i18n.js?v=202612061945';
+import { track, rememberRef } from './visit.js?v=202612061945';
+import { startLurker } from './lurker.js?v=202612061945';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -40,7 +40,8 @@ export const waLink = (n, text) => `https://wa.me/${waNumber(n)}${text ? '?text=
 /* ---------------- page chrome ---------------- */
 let chromeBound = false;
 export function renderChrome(active, settings) {
-  const s = settings || {};
+  // pages draw the header straight away with the built-in settings: use the real ones from the last visit if we have them
+  const s = (settings === SEED.settings && lastSettings()) || settings || {};
   const head = document.getElementById('site-header');
   if (head) {
     head.innerHTML = `
@@ -112,6 +113,7 @@ export function renderChrome(active, settings) {
     chromeBound = true;
     rememberRef();
     track('view');
+    loadAhead();
     startLurker();   // Mean Green peeks in now and then
     window.addEventListener('cart:change', () => updateCartCount(true));
     document.addEventListener('click', e => {
@@ -328,6 +330,20 @@ export const catName = (cat, id) => cat.categories.find(c => c.id === id)?.name 
 export const priceOf = (cat, d) => cat.categories.find(c => c.id === d.category)?.price || 0;
 export const numLabel = d => (d.number ? 'No. ' + String(d.number).padStart(2, '0') : '');
 
+// Browsers that can (Chrome on Android, Edge…) start loading a shop page as soon as a finger lands on its link,
+// so it's ready by the time the finger lifts. Only browsing pages: never the cart, checkout, orders, game or staff page.
+function loadAhead() {
+  try {
+    if (!HTMLScriptElement.supports?.('speculationrules')) return;
+    const s = document.createElement('script');
+    s.type = 'speculationrules';
+    s.textContent = JSON.stringify({ prerender: [{
+      where: { or: [{ href_matches: '/' }, { href_matches: '/index.html' }, { href_matches: '/shop.html' }, { href_matches: '/product.html' }, { href_matches: '/bundle.html' }] },
+      eagerness: 'moderate' }] });
+    document.head.append(s);
+  } catch { /* just a speed-up */ }
+}
+
 export function productCard(d, cat, { add = true } = {}) {
   const price = priceOf(cat, d);
   const img = d.is_custom && !d.images?.length
@@ -393,6 +409,9 @@ export function bundleCard(b, cat, regularOf) {
       <span class="btn sm" style="align-self:flex-start;margin-top:6px">${b.available ? 'Choose designs' : 'Unavailable'}</span>
     </a>`;
 }
+
+// "+1 dice roll on the prize board": every bookmark ordered = one roll, so show it the moment it goes in the cart.
+export const rollNote = n => `<span class="roll-note">${icon.dice}<span>+${n} dice roll${n === 1 ? '' : 's'} on the prize board</span></span>`;
 
 /* ---------------- toast ---------------- */
 let toastTimer;

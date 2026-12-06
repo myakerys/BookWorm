@@ -9,7 +9,7 @@ export const SEED = {
     announcement: 'Pre-order open 5–8 Dec 2026 · Pick-up 11 Dec at FIB A UB',    pickup_label: 'Self pick-up at FIB A UB',
     pickup_detail: '11 Dec 2026',
     delivery_enabled: true,
-    delivery_label: 'Delivery within the UB area',
+    delivery_label: 'Free delivery around UB',
     whatsapp: '',
     instagram: 'bookwormera_',
     bank_info: '',

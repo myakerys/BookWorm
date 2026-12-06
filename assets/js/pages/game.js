@@ -2,12 +2,12 @@
 // Prize board (game.html?c=…&t=…): one roll per bookmark ordered; the server rolls the dice and keeps
 //   the board (see supabase/game.sql). Reaching 30 wins a free-bookmark code.
 // Play for fun (game.html, or &mode=fun): anyone can play, unlimited rolls in the browser, no prizes.
-import { api, friendlyError, loadCatalog } from '../api.js?v=202612061841';
-import { $, esc, renderChrome, params, WORM, setGameRolls, myGameLink, toast } from '../ui.js?v=202612061841';
-import { lang } from '../i18n.js?v=202612061841';
-import { SFX, audio, soundOn, setSound } from '../sfx.js?v=202612061841';
-import { story, showComic, chaptersNav } from '../story.js?v=202612061841';
-import { SEED } from '../seed.js?v=202612061841';
+import { api, friendlyError, loadCatalog } from '../api.js?v=202612061945';
+import { $, esc, renderChrome, params, WORM, setGameRolls, myGameLink, toast } from '../ui.js?v=202612061945';
+import { lang } from '../i18n.js?v=202612061945';
+import { SFX, audio, soundOn, setSound } from '../sfx.js?v=202612061945';
+import { story, showComic, chaptersNav } from '../story.js?v=202612061945';
+import { SEED } from '../seed.js?v=202612061945';
 
 renderChrome('track', SEED.settings);
 loadCatalog().then(c => renderChrome('track', c.settings)).catch(() => {});
@@ -180,8 +180,48 @@ const faceHtml = v => [...Array(9)].map((_, k) => `<i${PIPS[v].includes(k) ? ' c
 const FACES = { 1: '', 6: 'rotateY(180deg)', 2: 'rotateY(90deg)', 5: 'rotateY(-90deg)', 3: 'rotateX(90deg)', 4: 'rotateX(-90deg)' };
 const SHOW = { 1: [0, 0], 6: [0, 180], 2: [0, -90], 5: [0, 90], 3: [-90, 0], 4: [90, 0] };
 
+/* ---------- scenery: drifting clouds, and the grassy hill the board stands on ---------- */
+const CLOUD = '<svg viewBox="0 0 200 80"><path d="M24 70c-14 0-22-9-19-20 3-10 14-14 24-10 2-15 16-24 31-19 6-13 24-19 38-10 9-11 28-11 37 2 14-4 29 5 29 19 12 1 20 10 18 21-2 11-12 17-24 17z"/></svg>';
+// The hill is drawn to fit the screen: a smooth far hill, a darker back row of grass blades, then the front grass with
+// its own blades and a few little flowers. The same "random" pattern every time, so it doesn't jump around on resize.
+// It's drawn once, taller than it will ever need to be (the box around it just cuts off the rest), and only drawn again
+// if the screen's width changes: redrawing whenever the panel grew made the grass flicker.
+function drawHill(el) {
+  const w = Math.round(el.clientWidth), h = 3000;
+  if (!w || el.dataset.w === String(w)) return;
+  el.dataset.w = w;
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const dip = w < 860 ? 46 : 96, top = 92;
+  const crest = x => top + dip * ((2 * x / w - 1) ** 2);
+  const f = n => n.toFixed(1);
+  const blades = (lift, hMin, hMax, gap) => {
+    let d = `M0 ${h} L0 ${f(crest(0) - lift)}`, x = 0;
+    while (x < w) {
+      const bw = gap * (.7 + rnd() * .6), bh = hMin + rnd() * (hMax - hMin), lean = (rnd() - .5) * bw * 1.4;
+      const x1 = Math.min(w, x + bw), y0 = crest(x) - lift, y1 = crest(x1) - lift;
+      d += ` Q${f(x + bw * .35)} ${f(y0 - bh * .45)} ${f(x + bw / 2 + lean)} ${f((y0 + y1) / 2 - bh)} Q${f(x + bw * .65)} ${f(y1 - bh * .4)} ${f(x1)} ${f(y1)}`;
+      x = x1;
+    }
+    return `${d} L${w} ${h} Z`;
+  };
+  const far = `M0 ${h} L0 ${f(top - 30)} C${f(w * .22)} ${f(top - 64)} ${f(w * .42)} ${f(top - 40)} ${f(w * .6)} ${f(top + 10)} L${w} ${f(top + 40)} L${w} ${h} Z`;
+  const front = blades(0, 9, 20, 8);
+  let flowers = '';
+  for (let i = 0, n = Math.round(w / 45); i < n; i++) {
+    const x = rnd() * w, y = crest(x) + 18 + rnd() * 160, s = .7 + rnd() * .6, c = rnd() < .5 ? '#fff' : '#f6c8d2';
+    flowers += `<g transform="translate(${f(x)} ${f(y)}) scale(${f(s)})"><circle r="2.6" cx="-2.6" fill="${c}"/><circle r="2.6" cx="2.6" fill="${c}"/><circle r="2.6" cy="-2.6" fill="${c}"/><circle r="2.6" cy="2.6" fill="${c}"/><circle r="1.9" fill="#e9c33c"/></g>`;
+  }
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
+    <defs><pattern id="grasspat" patternUnits="userSpaceOnUse" width="240" height="240"><image href="${IMG}grass.jpg?v=2" width="240" height="240"/></pattern></defs>
+    <path d="${far}" fill="#b5d19b"/>
+    <path d="${blades(10, 14, 28, 10)}" fill="#5f7a3c"/>
+    <path d="${front}" fill="#7f9655"/><path d="${front}" fill="url(#grasspat)"/><path d="${front}" fill="rgba(196,222,150,.32)"/>
+    ${flowers}</svg>`;
+}
+
 /* ---------- page ---------- */
 page.innerHTML = `
+  <div class="clouds" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i class="cloud c${i}">${CLOUD}</i>`).join('')}</div>
   <div class="page-head" style="padding-bottom:10px">
     <p class="eyebrow">${orderQs ? `<a class="textlink" href="${orderLink}">← Your order</a>` : '<a class="textlink" href="shop.html">← <span>Back to shop</span></a>'}</p>
     <h1 class="game-title">Don’t get caught by <span class="script">something green</span></h1>
@@ -195,6 +235,7 @@ page.innerHTML = `
   </nav>
   ${mode === 'fun' ? chaptersNav(1) : ''}
   <div class="game">
+    <div class="game-hill" id="hill" aria-hidden="true"></div>
     <div class="board-wrap" role="img" id="board" aria-label="">
       <div class="gboard" aria-hidden="true">${squaresHtml()}</div>
       <svg class="gsvg" viewBox="0 0 ${COLS * S} ${ROWS * S}" aria-hidden="true">
@@ -235,6 +276,16 @@ page.innerHTML = `
 
 const piece = $('#piece'), dice = $('#dice'), rollBtn = $('#roll'), msgEl = $('#msg'), board = $('#board');
 const stage = $('#stage'), cube = $('#cube'), dshadow = $('#dshadow'), soundBtn = $('#sound');
+// The hill's top is pinned to the board (about halfway down it), not to the whole game area: the panel next to it grows
+// when "How to play" opens, and the hill must not move with it. Only its bottom stretches.
+{ const hill = $('#hill'); let queued = 0;
+  const update = () => {
+    const top = `${Math.round(board.offsetTop + board.offsetHeight * (innerWidth < 860 ? .62 : .46) - 92)}px`;
+    if (hill.style.top !== top) hill.style.top = top;
+    drawHill(hill);
+  };
+  const later = () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(update); };
+  if (hill) { update(); new ResizeObserver(later).observe(board); addEventListener('resize', later); } }
 let pos = st.position, busy = false;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, calm ? Math.min(ms, 120) : ms));
