@@ -53,6 +53,13 @@ img { max-width: 100%; height: auto; display: block; }
 a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--rose-deep); outline-offset: 2px; }
+/* scrollbars in the shop's colours (the page, pop-ups, rails…). Phones mostly keep their own thin overlay bars. */
+* { scrollbar-color: var(--rose) var(--blush); }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: var(--blush); }
+::-webkit-scrollbar-thumb { background: var(--rose); border-radius: 99px; border: 3px solid var(--blush); }
+::-webkit-scrollbar-thumb:hover { background: var(--rose-deep); }
+::-webkit-scrollbar-corner { background: var(--blush); }
 .wrap { max-width: var(--max); margin: 0 auto; padding: 0 16px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [hidden] { display: none !important; }
@@ -446,6 +453,7 @@ h3 { font-size: 21px; letter-spacing: -0.02em; }
 .custom-tile .h-green { width: 55%; transform: scaleX(-1) rotate(-7deg); margin-bottom: -3%; }   /* flipped: both look at the words */
 .custom-tile .lbl { display: block; font-family: var(--script); font-size: 26px; color: var(--rose-deep); }
 .custom-tile.big .duo { width: 64%; }
+.custom-tile .duo.solo img { width: 52%; transform: rotate(-6deg); }
 .custom-tile.big .lbl { font-size: 40px; }
 
 /* filter chips */
@@ -461,6 +469,11 @@ h3 { font-size: 21px; letter-spacing: -0.02em; }
 .bundles { display: grid; gap: 16px; }
 @media (min-width: 860px) { .bundles { grid-template-columns: repeat(3, 1fr); } }
 .bundle { padding: 26px 22px 22px; border: 2px solid var(--ink); display: flex; flex-direction: column; gap: 10px; text-decoration: none; }
+/* the saving: a little yellow label sewn onto the corner of the card (the cards are stitched patches too) */
+.bundle .b-patch { position: absolute; top: -13px; right: 16px; z-index: 2; padding: 7px 13px; border: 2px solid var(--ink); border-radius: 8px;
+  background: #f3e27a; color: var(--ink); font-size: 14px; font-weight: 800; line-height: 1.2; white-space: nowrap;
+  transform: rotate(5deg); box-shadow: 2px 3px 0 var(--ink); }
+.bundle .b-patch::after { content: ""; position: absolute; inset: 3px; border: 1.5px dashed rgba(74,29,36,.45); border-radius: 5px; pointer-events: none; }
 .bundle .slots { display: flex; align-items: center; gap: 8px; font-weight: 700; flex-wrap: wrap; }
 .slot-ico { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; background: var(--white); border: 1px solid var(--line); font-size: 14px; }
 .slot-ico i { width: 10px; height: 22px; border-radius: 3px; display: inline-block; }
@@ -728,7 +741,7 @@ details.acc p { margin: 10px 0 0; color: var(--ink-soft); font-size: 15px; }
 .bslot b { display: block; font-size: 14.5px; line-height: 1.2; }
 .bslot .note { margin-top: 6px; }
 .bslot-wrap { display: grid; gap: 6px; }
-.bslot-wrap textarea { min-height: 60px; font-size: 14px; padding: 8px 10px; }
+.bslot-wrap textarea { min-height: 60px; font-size: 16px; padding: 8px 10px; }   /* 16px: iPhones zoom in on smaller text boxes */
 .sticky-bar { position: sticky; bottom: 0; z-index: 30; background: rgba(251,246,239,.97); border-top: 2px solid var(--ink); padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); margin-top: 20px; }
 .sticky-bar .wrap { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .sticky-bar .t { font-weight: 800; font-size: 20px; line-height: 1.1; }
@@ -745,12 +758,45 @@ details.acc p { margin: 10px 0 0; color: var(--ink-soft); font-size: 15px; }
 @media (min-width: 720px) { .sheet .panel { max-width: 720px; border-radius: 20px; border-bottom: 2px solid var(--ink); padding: 24px; } }
 .sheet .panel header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
 .sheet .panel h3 { font-size: 22px; }
+/* place your own design on the bookmark */
+@media (min-width: 720px) { .sheet.placer .panel { max-width: 480px; } }
+.pl-tip { margin: -6px 0 10px; color: var(--ink-soft); }
+.pl-shape { display: flex; gap: 8px; margin: 0 0 10px; }
+.pl-sides { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; margin: 0 0 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--white); }
+.pl-sides[hidden] { display: none; }
+.pl-sides button { border: 0; border-radius: 999px; background: none; padding: 8px 10px; font: inherit; font-weight: 800; font-size: 15px; color: var(--ink-soft); cursor: pointer; }
+.pl-sides button[aria-pressed="true"] { background: var(--rose-deep); color: #fff; }
+.pl-back { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.pl-back[hidden] { display: none; }
+.pl-back .err { flex-basis: 100%; color: var(--bad); font-size: 14px; font-weight: 600; }
+.pl-stage canvas { display: block; width: 100%; height: min(44vh, 380px); border-radius: 14px; background: var(--blush); touch-action: none; cursor: grab; }
+.pl-stage canvas:active { cursor: grabbing; }
+.pl-stage canvas:focus-visible { outline: 3px solid var(--rose); outline-offset: 2px; }
+.pl-how { margin: 6px 0 0; text-align: center; }
+.pl-tools { margin-top: 10px; }
+.pl-size { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 15px; }
+.pl-size input { flex: 1; accent-color: var(--rose-deep); height: 28px; }
+.pl-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.pl-btns .btn { flex: 1 1 auto; justify-content: center; gap: 6px; }
+.pl-warn { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #fbefd9; color: var(--warn); font-size: 14px; font-weight: 600; }
+.pl-note { margin: 14px 0 0; }
+.pl-note textarea { min-height: 64px; }
+.pl-foot { display: flex; gap: 10px; margin-top: 14px; }
+.pl-foot .btn:first-child { flex: 1; }
+/* the placed design, shown small next to the upload */
+.placed { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.placed img { width: 84px; height: 84px; object-fit: contain; border-radius: 8px; background: var(--paper); border: 1.5px solid var(--line); flex: none; }
+.placed b { display: block; font-size: 15px; }
+.up-tip { display: block; margin: 8px 0 0; }
+.place-line { display: block; margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--ok); }
+.place-line .link { font-size: 14px; }
 .pick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 @media (min-width: 720px) { .pick-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .pick-grid button { min-width: 0; border: 2px solid var(--line); border-radius: 12px; background: var(--white); padding: 8px 6px 10px; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 100px auto; gap: 6px; justify-items: center; align-content: start; font-size: 13px; font-weight: 700; line-height: 1.15; }
 /* the picture always fits inside its own tile (magnetic photos are wide: both sides side by side) */
-.pick-grid button .im { width: 100%; min-width: 0; height: 100px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.pick-grid button img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.pick-grid button .im { display: block; position: relative; width: 100%; min-width: 0; height: 100px; overflow: hidden; }
+.sheet .pick-grid button .im img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; object-fit: contain; }
+.sheet .pick-grid button .im img.idea { inset: 14px 8px; width: calc(100% - 16px); height: calc(100% - 28px); }
 .pick-grid button[aria-pressed="true"] { border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); background: var(--blush); }
 .pick-grid button:disabled { opacity: .4; cursor: not-allowed; }
 @keyframes fade { from { opacity: 0; } }
@@ -805,7 +851,7 @@ details.acc p { margin: 10px 0 0; color: var(--ink-soft); font-size: 15px; }
 .toast img { width: 40px; height: 48px; object-fit: contain; background: var(--blush); border-radius: 8px; padding: 3px; }
 .toast p { margin: 0; flex: 1; font-size: 14px; line-height: 1.3; }
 /* "+1 dice roll on the prize board" inside the added-to-cart toast */
-.roll-note { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--rose); font-weight: 700; font-size: 13px; }
+.roll-note { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: #f3e27a; font-weight: 700; font-size: 13px; }   /* gold: the prize */
 .roll-note svg { width: 18px; height: 18px; flex: none; animation: dicepop .7s cubic-bezier(.3,1.6,.5,1) .15s both; }
 @keyframes dicepop { from { transform: rotate(-200deg) scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .roll-note svg { animation: none; } }

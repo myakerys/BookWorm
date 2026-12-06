@@ -2,12 +2,12 @@
 // Prize board (game.html?c=…&t=…): one roll per bookmark ordered; the server rolls the dice and keeps
 //   the board (see supabase/game.sql). Reaching 30 wins a free-bookmark code.
 // Play for fun (game.html, or &mode=fun): anyone can play, unlimited rolls in the browser, no prizes.
-import { api, friendlyError, loadCatalog } from '../api.js?v=202612062323';
-import { $, esc, renderChrome, params, WORM, setGameRolls, myGameLink, toast } from '../ui.js?v=202612062323';
-import { lang } from '../i18n.js?v=202612062323';
-import { SFX, audio, soundOn, setSound, speakerIcon } from '../sfx.js?v=202612062323';
-import { story, showComic, chaptersNav } from '../story.js?v=202612062323';
-import { SEED } from '../seed.js?v=202612062323';
+import { api, friendlyError, loadCatalog } from '../api.js?v=202612070130';
+import { $, esc, renderChrome, params, WORM, setGameRolls, myGameLink, toast } from '../ui.js?v=202612070130';
+import { lang } from '../i18n.js?v=202612070130';
+import { SFX, audio, soundOn, setSound, speakerIcon } from '../sfx.js?v=202612070130';
+import { story, showComic, chaptersNav } from '../story.js?v=202612070130';
+import { SEED } from '../seed.js?v=202612070130';
 
 renderChrome('track', SEED.settings);
 loadCatalog().then(c => renderChrome('track', c.settings)).catch(() => {});

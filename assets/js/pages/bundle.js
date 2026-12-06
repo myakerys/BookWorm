@@ -1,9 +1,10 @@
-import { loadCatalog } from '../api.js?v=202612062323';
-import { getCart, putBundle } from '../cart.js?v=202612062323';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612062323';
-import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, IDEA_HEAD, catName } from '../ui.js?v=202612062323';
-import { SEED } from '../seed.js?v=202612062323';
-import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612062323';
+import { loadCatalog } from '../api.js?v=202612070130';
+import { getCart, putBundle } from '../cart.js?v=202612070130';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612070130';
+import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, catName } from '../ui.js?v=202612070130';
+import { SEED } from '../seed.js?v=202612070130';
+import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612070130';
+import { placeStored, placeLine, UPLOAD_TIP_SHORT } from '../placer.js?v=202612070130';
 
 renderChrome('bundles', SEED.settings);
 const page = $('#page');
@@ -58,13 +59,14 @@ function slotHtml(si, k) {
   const label = catName(cat, b.slots[k]);
   return `<div class="bslot-wrap">
     <button type="button" class="bslot ${d ? 'filled' : ''}" data-s="${si}" data-k="${k}" aria-label="${esc(label)} for bundle ${si + 1}: ${d ? esc(d.title) + ', tap to change' : 'choose a design'}">
-      ${d ? `<img src="${esc(d.images.length ? thumbOf(d) : IDEA_HEAD)}" alt="">` : `<span class="ph tile cat-${esc(b.slots[k])}">+</span>`}
+      ${d ? `<img src="${esc(thumbOf(d))}" alt="">` : `<span class="ph tile cat-${esc(b.slots[k])}">+</span>`}
       <span><small>${esc(label)}</small><b>${d ? esc(d.title) : 'Choose design'}</b></span>
     </button>
     ${d?.is_custom ? `
-      ${p.file ? `<span class="file-chip">${esc(fileChip(p.file))}<button type="button" data-unfile="${si}-${k}" aria-label="Remove design file">×</button></span>` : ''}
-      <textarea class="input" data-note="${si}-${k}" maxlength="500" placeholder="${p.file ? 'Anything to add? (optional)' : 'Describe your custom design'}" aria-label="${p.file ? 'Anything to add about your design' : 'Describe your custom design'}">${esc(p.note || '')}</textarea>
+      ${p.file ? `<span class="file-chip">${esc(fileChip(p.file))}<button type="button" data-unfile="${si}-${k}" aria-label="Remove design file">×</button></span>${placeLine(p.file, `${si}-${k}`)}` : ''}
+      <textarea class="input" data-note="${si}-${k}" maxlength="500" placeholder="${p.file ? 'Anything we should know? (optional)' : 'Describe your custom design'}" aria-label="${p.file ? 'Anything we should know about your design' : 'Describe your custom design'}">${esc(p.note || '')}</textarea>
       <label class="file-add">${p.file ? 'Replace design file' : 'Or upload your own design'}<input type="file" class="sr" accept="${DESIGN_ACCEPT}" data-file="${si}-${k}"></label>
+      ${p.file ? '' : `<span class="small muted up-tip">${UPLOAD_TIP_SHORT}</span>`}
       <span class="err" data-ferr="${si}-${k}" hidden></span>` : ''}
   </div>`;
 }
@@ -97,7 +99,8 @@ $('#builder').addEventListener('click', async e => {
       const keep = sets[si][k]?.design === id;
       sets[si][k] = { design: id, note: keep ? sets[si][k].note : '', ...(keep && sets[si][k].file ? { file: sets[si][k].file } : {}) };
       draw();
-      if (idx.design[id].is_custom) $(`[data-note="${si}-${k}"]`)?.focus();
+      // custom: just bring the description box into view. No auto-focus: on phones that pops the keyboard up and zooms in.
+      if (idx.design[id].is_custom) $(`[data-note="${si}-${k}"]`)?.closest('.bslot-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       else {
         // jump to the next empty slot to keep the flow quick
         const next = $$('.bslot:not(.filled)')[0];
@@ -106,6 +109,8 @@ $('#builder').addEventListener('click', async e => {
     }
     return;
   }
+  const pl = e.target.closest('[data-place]');
+  if (pl) { const [si, k] = pl.dataset.place.split('-').map(Number); placeSlot(si, k); return; }
   const uf = e.target.closest('[data-unfile]');
   if (uf) { const [si, k] = uf.dataset.unfile.split('-').map(Number); delete sets[si][k].file; draw(); return; }
   const cp = e.target.closest('[data-copy]');
@@ -130,8 +135,20 @@ $('#builder').addEventListener('change', async e => {
   const bad = checkDesignFile(t.files[0]);
   if (bad) { err.textContent = bad; err.hidden = false; t.value = ''; return; }
   try { sets[si][k].file = await putFile(t.files[0]); draw(); }
-  catch { err.textContent = 'Your browser couldn’t keep this file. Send it to us on WhatsApp after ordering.'; err.hidden = false; }
+  catch { err.textContent = 'Your browser couldn’t keep this file. Send it to us on WhatsApp after ordering.'; err.hidden = false; return; }
+  placeSlot(si, k);   // straight on to placing it on the bookmark
 });
+
+// Place the uploaded design on the bookmark (the note box below stays in step with the note in the editor).
+async function placeSlot(si, k) {
+  const p = sets[si][k];
+  if (!p?.file) return;
+  const res = await placeStored(p.file, { category: b.slots[k], note: p.note || '' });
+  if (!res) return;
+  // the same file in other bundles ("Same as bundle 1") gets the same placement
+  for (const set of sets) set.forEach((q, j) => { if (q?.file?.id === p.file.id && b.slots[j] === b.slots[k]) { q.file = res.ref; if (q === p) q.note = res.note; } });
+  draw();
+}
 
 $('#go').addEventListener('click', () => {
   if (!cat.settings.store_open) return;   // closed: they can still look at the bundle, just not add it
@@ -147,7 +164,7 @@ $('#go').addEventListener('click', () => {
     <div class="sets" style="margin:0 0 16px">${sets.map((s, si) => `
       <div class="set"><span class="k">${si + 1}</span><span class="picks">${s.map(p => {
         const d = idx.design[p.design];
-        return `<span class="pick"><img src="${esc(d.images.length ? thumbOf(d) : IDEA_HEAD)}" alt="">${esc(d.title)}${p.file ? ` <em class="muted">${esc(fileChip(p.file))}</em>` : ''}${p.note ? ` <em class="muted">(“${esc(p.note)}”)</em>` : ''}</span>`;
+        return `<span class="pick"><img src="${esc(thumbOf(d))}" alt="">${esc(d.title)}${p.file ? ` <em class="muted">${esc(fileChip(p.file))}</em>` : ''}${p.note ? ` <em class="muted">(“${esc(p.note)}”)</em>` : ''}</span>`;
       }).join('<span class="muted">+</span>')}</span></div>`).join('')}</div>
     <div class="tot"><span>Regular price</span><span>${rp(reg * n)}</span></div>
     <div class="tot save"><span>Bundle savings</span><span>−${rp((reg - b.price) * n)}</span></div>

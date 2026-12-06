@@ -1,9 +1,10 @@
-import { loadCatalog } from '../api.js?v=202612062323';
-import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, pickedLines, setPicked } from '../cart.js?v=202612062323';
-import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612062323';
-import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, IDEA_HEAD, paintCountdown, icon } from '../ui.js?v=202612062323';
-import { SEED } from '../seed.js?v=202612062323';
-import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612062323';
+import { loadCatalog } from '../api.js?v=202612070130';
+import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, pickedLines, setPicked } from '../cart.js?v=202612070130';
+import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612070130';
+import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, IDEA_HEAD, paintCountdown, icon } from '../ui.js?v=202612070130';
+import { SEED } from '../seed.js?v=202612070130';
+import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612070130';
+import { placeStored, placeLine, UPLOAD_TIP } from '../placer.js?v=202612070130';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -12,7 +13,7 @@ try { cat = await loadCatalog(); } catch { fatal(page, 'We couldn’t load your 
 renderChrome('cart', cat.settings);
 const idx = indexCatalog(cat);
 
-const img = d => (d?.images?.length ? thumbOf(d) : IDEA_HEAD);
+const img = d => (d ? thumbOf(d) : IDEA_HEAD);
 
 function draw() {
   let cart = getCart();
@@ -86,9 +87,10 @@ function singleRow(r) {
       <h3>${esc(d.title)}</h3>
       <p class="sub">${esc(r.category.name)} · ${rp(r.unit)} each</p>
       ${d.is_custom ? `
-        ${l.file ? `<div style="margin-top:8px"><span class="file-chip">${esc(fileChip(l.file))}<button type="button" data-unfile="${l.id}" aria-label="Remove design file">×</button></span></div>` : ''}
-        <textarea class="input" data-note="${l.id}" maxlength="500" style="margin-top:8px;min-height:60px;font-size:14px" placeholder="${l.file ? 'Anything to add? (optional)' : 'Describe your custom design'}" aria-label="${l.file ? 'Anything to add about your design' : 'Describe your custom design'}">${esc(l.note || '')}</textarea>
-        <label class="file-add">${l.file ? 'Replace design file' : 'Or upload your own design'}<input type="file" class="sr" accept="${DESIGN_ACCEPT}" data-file="${l.id}"></label>` : ''}
+        ${l.file ? `<div style="margin-top:8px"><span class="file-chip">${esc(fileChip(l.file))}<button type="button" data-unfile="${l.id}" aria-label="Remove design file">×</button></span>${placeLine(l.file, l.id)}</div>` : ''}
+        <textarea class="input" data-note="${l.id}" maxlength="500" style="margin-top:8px;min-height:60px" placeholder="${l.file ? 'Anything we should know? (optional)' : 'Describe your custom design'}" aria-label="${l.file ? 'Anything we should know about your design' : 'Describe your custom design'}">${esc(l.note || '')}</textarea>
+        <label class="file-add">${l.file ? 'Replace design file' : 'Or upload your own design'}<input type="file" class="sr" accept="${DESIGN_ACCEPT}" data-file="${l.id}"></label>
+        ${l.file ? '' : `<p class="small muted up-tip">${UPLOAD_TIP}</p>`}` : ''}
       ${r.problem ? `<p class="warn">${esc(r.problem)}</p>` : ''}
       <div class="row">
         <div data-line="${l.id}">${stepperHtml(r.qty, { min: 1, max: 200, sm: true })}</div>
@@ -133,6 +135,8 @@ page.addEventListener('click', async e => {
     const input = step.parentElement.querySelector('input');
     setQty(id, Math.max(1, +input.value + +step.dataset.step)); draw(); return;
   }
+  const pl = t.closest('[data-place]');
+  if (pl) { placeLineFile(pl.dataset.place); return; }
   const uf = t.closest('[data-unfile]');
   if (uf) { setFile(uf.dataset.unfile, null); draw(); return; }
   const rm = t.closest('[data-remove]');
@@ -164,10 +168,19 @@ page.addEventListener('change', e => {
     const f = fi.files[0]; if (!f) return;
     const bad = checkDesignFile(f);
     if (bad) { toast(esc(bad)); fi.value = ''; return; }
-    putFile(f).then(ref => { setFile(fi.dataset.file, ref); draw(); })
+    putFile(f).then(ref => { setFile(fi.dataset.file, ref); draw(); placeLineFile(fi.dataset.file); })
       .catch(() => toast('Your browser couldn’t keep this file. Send it to us on WhatsApp after ordering.'));
   }
 });
+// Place the uploaded design on the bookmark; the editor's note becomes the line's note.
+async function placeLineFile(id) {
+  const l = getCart().lines.find(x => x.id === id);
+  const d = l && idx.design[l.design];
+  if (!l?.file || !d) return;
+  const res = await placeStored(l.file, { category: d.category, note: l.note || '' });
+  if (!res) return;
+  setFile(id, res.ref); setNote(id, res.note); draw();
+}
 window.addEventListener('cart:change', () => { if (!page.contains(document.activeElement) || document.activeElement === document.body) draw(); });
 
 draw();

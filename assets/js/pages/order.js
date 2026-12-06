@@ -1,10 +1,11 @@
-import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612062323';
-import { orderText } from '../pricing.js?v=202612062323';
-import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD } from '../ui.js?v=202612062323';
-import { SEED } from '../seed.js?v=202612062323';
-import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612062323';
-import { celebrate } from '../celebrate.js?v=202612062323';
-import { inviteLink, track } from '../visit.js?v=202612062323';
+import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612070130';
+import { orderText } from '../pricing.js?v=202612070130';
+import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD } from '../ui.js?v=202612070130';
+import { SEED } from '../seed.js?v=202612070130';
+import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612070130';
+import { placeDesign, canPlace, UPLOAD_TIP } from '../placer.js?v=202612070130';
+import { celebrate } from '../celebrate.js?v=202612070130';
+import { inviteLink, track } from '../visit.js?v=202612070130';
 
 // The Bookworm board card: a yellow ladder like the ones on the board, out of its hole, with a gold sparkle at the top (the prize).
 const LADDER = (() => {
@@ -170,6 +171,9 @@ async function load() {
   const isCustom = id => !!cat.designs.find(d => d.id === id)?.is_custom;
   const hasCustom = o.items.some(it => it.kind === 'single' ? isCustom(it.design_id) : it.sets.some(set => set.some(p => isCustom(p.design_id))));
   const files = o.design_files || [];
+  // which kinds of custom bookmark are on this order (the placement editor shows that shape, or lets them pick)
+  const customCats = [...new Set(o.items.flatMap(it => it.kind === 'single' ? [it.design_id] : it.sets.flat().map(p => p.design_id))
+    .filter(isCustom).map(id => cat.designs.find(d => d.id === id)?.category).filter(Boolean))];
   const canAddDesign = !['completed', 'cancelled'].includes(o.status);
   const msg = `Hi Bookworm! I just placed an order.\n\n${orderText(o, rp)}\n\nOrder page: ${link}`;
 
@@ -206,7 +210,7 @@ async function load() {
             <div class="upload" style="margin-top:8px">
               <label class="btn sm" for="proof">Choose photo</label>
               <input id="proof" type="file" accept="image/*,application/pdf" class="sr">
-              <span id="proof-msg" class="small muted">Screenshot of the transfer is perfect.</span>
+              <span id="proof-msg" class="small muted">PNG, JPG or PDF · max 15 MB</span>
             </div>
           </div>
         </div>` : `<p style="margin:0">${o.payment_method === 'cod' ? 'Cash on pick-up / delivery.' : 'QRIS / bank transfer.'} Total ${rp(o.total)}.</p>`}
@@ -225,7 +229,7 @@ async function load() {
     <section class="box">
       <h2>Your design files</h2>
       ${files.length ? `<div class="mini-items">${files.map(f => `<div class="it"><span>${esc(fileChip(f))}<small>${esc(f.label || '')}</small></span><b style="color:var(--ok)">✓ Received</b></div>`).join('')}</div>`
-        : '<p style="margin:0">Have a finished design? Upload it here and we’ll print it as is.</p>'}
+        : `<p style="margin:0">Have a finished design? Upload it here.</p><p class="small muted up-tip">${UPLOAD_TIP}</p>`}
       ${canAddDesign ? `<div class="upload" style="margin-top:12px">
         <label class="btn sm alt" for="dfile">${files.length ? 'Add another file' : 'Upload design'}</label>
         <input id="dfile" type="file" accept="${DESIGN_ACCEPT}" class="sr">
@@ -350,8 +354,19 @@ async function load() {
     const msgEl = $('#dfile-msg');
     const bad = checkDesignFile(f);
     if (bad) { msgEl.textContent = bad; e.target.value = ''; return; }
+    let placed = null;
+    if (canPlace(f)) {
+      placed = await placeDesign(f, { category: customCats[0] || 'mag', choose: customCats.length !== 1 });
+      if (placed === null) { msgEl.textContent = 'Not uploaded yet. Choose the file again when you’re ready.'; e.target.value = ''; return; }
+    }
     msgEl.textContent = 'Uploading…';
-    try { await api.uploadDesign(code, token, f, f.name, 'Added on the order page'); history.replaceState(null, '', link); q.delete('designfail'); load(); }
+    try {
+      await api.uploadDesign(code, token, f, f.name, 'Added on the order page');
+      // the picture of where it goes on the bookmark (with their note written under it)
+      if (placed?.backFile) await api.uploadDesign(code, token, placed.backFile, placed.backName || 'back', 'Added on the order page · back');
+      if (placed) await api.uploadDesign(code, token, placed.preview, f.name.replace(/\.[^.]+$/, '').slice(0, 80) + ' placement.jpg', 'Added on the order page · placement');
+      history.replaceState(null, '', link); q.delete('designfail'); load();
+    }
     catch (err) { console.error(err); msgEl.textContent = friendlyError(err); }
   });
   $('#proof')?.addEventListener('change', async e => {

@@ -1,11 +1,12 @@
-import { loadCatalog, myOrders } from '../api.js?v=202612062323';
-import { lang } from '../i18n.js?v=202612062323';
-import { addSingle, singleQty } from '../cart.js?v=202612062323';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612062323';
+import { loadCatalog, myOrders } from '../api.js?v=202612070130';
+import { lang } from '../i18n.js?v=202612070130';
+import { addSingle, singleQty } from '../cart.js?v=202612070130';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612070130';
 import { $, $$, esc, rp, renderChrome, productCard, lightbox, toast, thumbOf, params, fatal, lines2br, numLabel,
-  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, SIZE, rollNote } from '../ui.js?v=202612062323';
-import { SEED } from '../seed.js?v=202612062323';
-import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612062323';
+  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, SIZE, rollNote } from '../ui.js?v=202612070130';
+import { SEED } from '../seed.js?v=202612070130';
+import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612070130';
+import { placeDesign, canPlace, withPlacement } from '../placer.js?v=202612070130';
 
 renderChrome('shop', SEED.settings);
 const page = $('#page');
@@ -57,7 +58,7 @@ page.innerHTML = `
       <div class="gallery">
         <div class="stage cat-${esc(c.id)} tile" id="stage" role="button" tabindex="0" aria-label="Open close-up">
           ${d.number ? `<span class="no">${numLabel(d)}</span>` : ''}
-          ${d.images.length ? `<img id="main-img" src="${esc(d.images[0])}" alt="${esc(d.title)} ${esc(c.name)} bookmark">` : ideaArt('your idea here', true)}
+          ${d.images.length ? `<img id="main-img" src="${esc(d.images[0])}" alt="${esc(d.title)} ${esc(c.name)} bookmark">` : ideaArt('your idea here', true, d.category)}
           ${d.images.length ? `<span class="hint">${icon.zoom.replace('<svg', '<svg width="16" height="16"')} Tap to zoom</span>` : ''}
         </div>
         ${d.images.length > 1 ? `<div class="thumbs" id="thumbs">${d.images.map((src, i) => `
@@ -85,7 +86,7 @@ page.innerHTML = `
             <label class="choice"><input type="radio" name="cmode" value="describe" checked>
               <span><b>Design it for me</b><small>Describe it and we’ll design it.</small></span></label>
             <label class="choice"><input type="radio" name="cmode" value="file">
-              <span><b>I have my design</b><small>Upload it and we’ll print it as is.</small></span></label>
+              <span><b>I have my design</b><small>Upload it and place it on the bookmark.</small></span></label>
           </div>
           <div id="file-box" class="field" hidden>
             <div class="upload">
@@ -93,6 +94,9 @@ page.innerHTML = `
               <input id="dfile" type="file" accept="${DESIGN_ACCEPT}" class="sr">
               <span id="dfile-name" class="small muted">PNG, JPG or PDF · max 15 MB</span>
             </div>
+            <p class="small muted up-tip">Any shape works. A tall, sharp picture prints best. After you choose it, you can place it on the bookmark.</p>
+            <div class="placed" id="placed" hidden><img id="placed-img" alt="Your design placed on the bookmark">
+              <span><b id="placed-t">Placed on the bookmark</b><button class="link" type="button" id="replace">Change placement</button></span></div>
             <span class="err" id="file-err" hidden></span>
           </div>
           <label class="field note-field"><span id="note-label">Describe your design <em>(character, quote, book, colours)</em></span>
@@ -186,8 +190,8 @@ const mode = () => document.querySelector('[name=cmode]:checked')?.value || 'des
 const showMode = () => {
   const own = mode() === 'file';
   $('#file-box').hidden = !own;
-  $('#note-label').innerHTML = own ? 'Anything to add? <em>(optional · size, which side, colours)</em>' : 'Describe your design <em>(character, quote, book, colours)</em>';
-  $('#note').placeholder = own ? 'e.g. Front only, keep the white border' : 'e.g. Heathcliff on the moors with ‘whatever our souls are made of’';
+  $('#note-label').innerHTML = own ? 'Anything we should know? <em>(optional)</em>' : 'Describe your design <em>(character, quote, book, colours)</em>';
+  $('#note').placeholder = own ? 'e.g. Leave out the text at the bottom, don’t crop the corners' :'e.g. Heathcliff on the moors with ‘whatever our souls are made of’';
   $('#custom-tip').textContent = own ? 'We’ll check the file and message you on WhatsApp if anything needs fixing.' : 'We’ll confirm the sketch with you on WhatsApp.';
   $('#note-err').hidden = true; $('#file-err').hidden = true;
 };
@@ -200,7 +204,31 @@ if (d.is_custom) {
     if (bad) e.target.value = '';
     $('#file-err').textContent = bad || ''; $('#file-err').hidden = !bad;
     $('#dfile-name').textContent = picked ? '✓ ' + picked.name : 'PNG, JPG or PDF · max 15 MB';
+    unreadable = false; setPlaced(null);
+    if (picked) place();
   });
+  $('#replace').addEventListener('click', place);
+}
+// Placing the picture on the bookmark (opens right after choosing the file; "Change placement" opens it again).
+let placed = null, placedUrl = '', unreadable = false;
+const placeable = () => !!picked && canPlace(picked) && !unreadable;
+function setPlaced(res) {
+  placed = res;
+  if (placedUrl) URL.revokeObjectURL(placedUrl);
+  placedUrl = res ? URL.createObjectURL(res.preview) : '';
+  $('#placed').hidden = !picked;
+  $('#placed-img').hidden = !res;
+  if (res) $('#placed-img').src = placedUrl;
+  $('#placed-t').textContent = res ? 'Placed on the bookmark' : placeable() ? 'Not placed yet' : 'We’ll print this file as it is. Tell us below if anything needs moving.';
+  $('#replace').hidden = !placeable();
+  $('#replace').textContent = res ? 'Change placement' : 'Place it on the bookmark';
+}
+async function place() {
+  if (!placeable()) { setPlaced(null); return; }
+  const res = await placeDesign(picked, { category: d.category, place: placed?.place, note: $('#note').value, backBlob: placed?.backFile || null, backName: placed?.backName || '' });
+  if (res === false) unreadable = true;   // e.g. a PDF, or HEIC outside Safari
+  if (res) { $('#note').value = res.note; setPlaced(res); }
+  else setPlaced(placed);
 }
 
 $('#add').addEventListener('click', async () => {
@@ -209,7 +237,7 @@ $('#add').addEventListener('click', async () => {
     note = $('#note').value.trim();
     if (mode() === 'file') {
       if (!picked) { $('#file-err').textContent = 'Choose your design file first.'; $('#file-err').hidden = false; $('#dfile').focus(); return; }
-      try { file = await putFile(picked); }
+      try { file = await withPlacement(await putFile(picked), placed); }
       catch { $('#file-err').textContent = 'Your browser couldn’t keep this file. Try another browser, or send it to us on WhatsApp after ordering.'; $('#file-err').hidden = false; return; }
     } else {
       $('#note-err').hidden = note.length >= 3;
@@ -218,8 +246,8 @@ $('#add').addEventListener('click', async () => {
   }
   const qty = step ? step.get() : 1;
   addSingle(d.id, qty, note, file);
-  if (d.is_custom) { $('#note').value = ''; picked = null; $('#dfile').value = ''; $('#dfile-name').textContent = 'PNG, JPG or PDF · max 15 MB'; }
-  toast(`<b>${qty} × ${esc(d.title)}</b> added · ${rp(c.price * qty)}${rollNote(qty)}`, { img: d.images.length ? thumbOf(d) : IDEA_HEAD, action: { href: 'cart.html', label: 'View cart' } });
+  if (d.is_custom) { $('#note').value = ''; picked = null; $('#dfile').value = ''; $('#dfile-name').textContent = 'PNG, JPG or PDF · max 15 MB'; setPlaced(null); }
+  toast(`<b>${qty} × ${esc(d.title)}</b> added · ${rp(c.price * qty)}${rollNote(qty)}`, { img: thumbOf(d), action: { href: 'cart.html', label: 'View cart' } });
 });
 
 // "✓ 2 already in your cart": so nobody adds the same one twice by accident

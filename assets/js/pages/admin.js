@@ -1,9 +1,9 @@
 // Staff dashboard: orders, products, bundles & prices, settings, QR code.
-import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612062323';
-import { CONFIG } from '../config.js?v=202612062323';
-import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612062323';
-import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612062323';
-import { dontTrackThisBrowser } from '../visit.js?v=202612062323';
+import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612070130';
+import { CONFIG } from '../config.js?v=202612070130';
+import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612070130';
+import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612070130';
+import { dontTrackThisBrowser } from '../visit.js?v=202612070130';
 
 const app = $('#app');
 const STATUSES = ['pending', 'confirmed', 'processing', 'completed', 'cancelled'];
@@ -577,7 +577,7 @@ function openOrder(code) {
       ${o.design_files?.length ? `<h4>Customer’s design files</h4>
       <div class="card2">${o.design_files.map((f, i) => `
         <div data-df="${i}" style="display:flex;gap:12px;align-items:center;${i ? 'margin-top:12px' : ''}">
-          <span class="df-thumb" style="width:64px;height:64px;flex:none;display:grid;place-items:center;border-radius:10px;background:var(--cream);font-size:24px">📎</span>
+          <span class="df-thumb" style="width:64px;height:${/placement$/.test(f.label || '') ? 110 : 64}px;flex:none;display:grid;place-items:center;border-radius:10px;background:var(--cream);font-size:24px">📎</span>
           <span style="flex:1;min-width:0;overflow-wrap:anywhere"><b>${esc(f.name || 'design')}</b><br><small class="muted">${esc(f.label || '')}</small></span>
           <span class="btnrow df-btns"><span class="small muted">Loading…</span></span>
         </div>`).join('')}</div>` : ''}
@@ -613,7 +613,7 @@ function openOrder(code) {
       const row = body.querySelector(`[data-df="${i}"]`);
       try {
         const [url, dl] = await Promise.all([A.designUrl(f.path), A.designUrl(f.path, f.name || true)]);
-        if (/\.(png|jpe?g|webp)$/i.test(f.path) || /^data:image/.test(f.path)) row.querySelector('.df-thumb').innerHTML = `<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="${esc(f.name || 'Design')}" style="width:64px;height:64px;object-fit:contain"></a>`;
+        if (/\.(png|jpe?g|webp)$/i.test(f.path) || /^data:image/.test(f.path)) row.querySelector('.df-thumb').innerHTML = `<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="${esc(f.name || 'Design')}" style="width:64px;height:${/placement$/.test(f.label || '') ? 110 : 64}px;object-fit:contain"></a>`;
         row.querySelector('.df-btns').innerHTML = `<a class="btn sm alt" href="${esc(url)}" target="_blank" rel="noopener">Open</a><a class="btn sm alt" href="${esc(dl)}" download>Download</a>`;
       } catch (e) { row.querySelector('.df-btns').innerHTML = `<span class="form-error" style="margin:0">Couldn’t load: ${esc(friendlyError(e))}</span>`; }
     });
@@ -734,7 +734,7 @@ function renderProducts() {
       <h3 style="margin:18px 0 10px">${esc(c.name)} <span class="muted" style="font-size:15px">${rp(c.price)} each · change prices in “Bundles & prices”</span></h3>
       <div class="plist">${cat.designs.filter(d => d.category === c.id).map(d => `
         <div class="prow">
-          <img src="${esc(d.images?.length ? thumbOf(d) : IDEA_HEAD)}" alt="">
+          <img src="${esc(thumbOf(d))}" alt="">
           <div><b>${esc(d.title)}</b><div class="sub">${d.number ? 'No. ' + d.number + ' · ' : ''}${esc(d.author || (d.is_custom ? 'Custom' : ''))} · ${(d.images || []).length} photo(s)</div></div>
           <div class="acts"><label class="toggle"><input type="checkbox" data-avail="${esc(d.id)}" ${d.available ? 'checked' : ''}> On sale</label>
             <button class="btn sm alt" type="button" data-edit="${esc(d.id)}">Edit</button></div>
