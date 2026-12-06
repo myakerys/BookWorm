@@ -1,10 +1,10 @@
-import { loadCatalog } from '../api.js?v=202612060227';
-import { addSingle } from '../cart.js?v=202612060227';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612060227';
-import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, lines2br } from '../ui.js?v=202612060227';
-import { SEED } from '../seed.js?v=202612060227';
-import { lang } from '../i18n.js?v=202612060227';
-import { SFX, audio, soundOn, setSound } from '../sfx.js?v=202612060227';
+import { loadCatalog } from '../api.js?v=202612061841';
+import { addSingle } from '../cart.js?v=202612061841';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612061841';
+import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, lines2br } from '../ui.js?v=202612061841';
+import { SEED } from '../seed.js?v=202612061841';
+import { lang } from '../i18n.js?v=202612061841';
+import { SFX, audio, soundOn, setSound } from '../sfx.js?v=202612061841';
 
 /* ---------- what's new: a thin strip under the pre-order bar ----------
    Tells visitors who came before something changed (they may have played the game before the comic existed).

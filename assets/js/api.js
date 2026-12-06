@@ -2,9 +2,9 @@
 //  • LIVE mode  — config.js has Supabase keys: real database, storage and login.
 //  • PREVIEW mode — no keys yet: everything is kept in this browser only, so the
 //    whole flow can be tried before the database exists. Nothing is sent anywhere.
-import { CONFIG, IS_LIVE } from './config.js?v=202612060227';
-import { SEED } from './seed.js?v=202612060227';
-import { priceCart, orderItems } from './pricing.js?v=202612060227';
+import { CONFIG, IS_LIVE } from './config.js?v=202612061841';
+import { SEED } from './seed.js?v=202612061841';
+import { priceCart, orderItems } from './pricing.js?v=202612061841';
 
 export const MODE = IS_LIVE ? 'live' : 'preview';
 
@@ -116,10 +116,18 @@ const live = {
   async rollDice(code, token) { const c = await sb(); return must(await c.rpc('roll_dice', { p_code: code, p_token: token })); },
   // Invite a friend: links the new order to the order code from the share link.
   async setOrderRef(code, token, ref) { const c = await sb(); return must(await c.rpc('set_order_ref', { p_code: code, p_token: token, p_ref: ref })); },
-  async track(p) { const c = await sb(); await c.rpc('track', { p }); },
+  // Sent straight (no database library needed), and with keepalive so it still arrives when the visitor is leaving the page.
+  async track(p) {
+    await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/track`, {
+      method: 'POST', keepalive: true,
+      headers: { apikey: CONFIG.SUPABASE_ANON_KEY, Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p }),
+    });
+  },
   admin: {
     async prizes() { const c = await sb(); return must(await c.rpc('admin_prizes')); },
     async stats(days) { const c = await sb(); return must(await c.rpc('admin_stats', { p_days: days })); },
+    async visits(days) { const c = await sb(); return must(await c.rpc('admin_visits', { p_days: days })); },
     async redeemPrize(id, redeemed) { const c = await sb(); must(await c.rpc('admin_redeem_prize', { p_id: id, p_redeemed: redeemed })); },
     async session() {
       const c = await sb();
@@ -234,6 +242,7 @@ const preview = {
   admin: {
     async prizes() { return []; },
     async stats() { return { visitors: 0, views: 0, mobile: 0, adders: 0, checkouts: 0, buyers: 0, days: [], items: [], sources: [], invites: 0 }; },
+    async visits() { return { pages: [], items: [], events: [], firsts: {} }; },
     async redeemPrize() { /* nothing in preview */ },
     async session() { return read('bw_demo_admin', null); },
     async signIn(email) { const u = { email: email || 'preview@bookworm', preview: true }; write('bw_demo_admin', u); return u; },

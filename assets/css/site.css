@@ -879,9 +879,10 @@ html.comic-open { overflow: hidden; }
 /* the top of the hill: the board's grass, curving across the bottom of the panel */
 .hill { position: absolute; z-index: 2; left: -25%; right: -25%; bottom: -10%; height: 34%; border-top: 3px solid var(--ink); border-radius: 50% 50% 0 0 / 100% 100% 0 0;
   background: #707452 url(../img/game/grass.jpg?v=2) 0 0 / 33cqi 33cqi repeat; }
-.book { position: absolute; display: block; }
+/* the comic's book drawing (only inside comic panels: "book" is also the author-name font class) */
+.panel .book { position: absolute; display: block; }
 .book-svg { display: block; width: 100%; height: auto; overflow: visible; }
-.book.glow { filter: drop-shadow(0 0 10px rgba(255, 244, 170, .95)); animation: bookbob 2s ease-in-out infinite; }
+.panel .book.glow { filter: drop-shadow(0 0 10px rgba(255, 244, 170, .95)); animation: bookbob 2s ease-in-out infinite; }
 @keyframes bookbob { 50% { translate: 0 -4px; } }
 .spark { position: absolute; font-style: normal; font-size: 8cqi; line-height: 1; color: #fff; -webkit-text-stroke: 1px #c9a400; top: -22px; left: 6%; animation: twinkle 1.4s ease-in-out infinite; }
 .spark.s2 { left: auto; right: 2%; top: -12px; font-size: 5.5cqi; animation-delay: .7s; }

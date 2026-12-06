@@ -24,10 +24,22 @@ export const audio = () => {
       soft.connect(dry).connect(ac.destination); soft.connect(room).connect(wet).connect(ac.destination);
       bus = soft;
     }
-    if (ac.state === 'suspended') ac.resume();
+    if (ac.state !== 'running') ac.resume().catch(() => {});   // 'suspended', or 'interrupted' on iPhones
   } catch { return null; }
   return ac;
 };
+// Phones (Safari on iPhone especially) interrupt the page's sound when you leave it: tapping Follow (Instagram),
+// switching apps, locking the screen. Coming back, that old sound engine can stay stuck and silent until a refresh.
+// So when the page is shown again and the sound isn't running, it's thrown away; the next sound or tap makes a fresh
+// one. (The recorded clips are kept: decoded sounds work with any engine.)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !ac || ac.state === 'running') return;
+  try { ac.close(); } catch { /* already closed */ }
+  ac = null; bus = null;
+});
+addEventListener('pageshow', e => { if (e.persisted && ac && ac.state !== 'running') { try { ac.close(); } catch { /* ignore */ } ac = null; bus = null; } });   // back/forward cache
+// any tap wakes a sleeping sound engine back up (browsers only let sound start after a touch)
+addEventListener('pointerdown', () => { if (on && ac && ac.state !== 'running') audio(); }, { capture: true, passive: true });
 function tone(freq, at, dur, { type = 'sine', vol = .15, to = 0, attack = .012 } = {}) {
   const c = audio(); if (!c) return;
   const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();

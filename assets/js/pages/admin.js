@@ -1,9 +1,9 @@
 // Staff dashboard: orders, products, bundles & prices, settings, QR code.
-import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612060227';
-import { CONFIG } from '../config.js?v=202612060227';
-import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612060227';
-import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612060227';
-import { dontTrackThisBrowser } from '../visit.js?v=202612060227';
+import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612061841';
+import { CONFIG } from '../config.js?v=202612061841';
+import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612061841';
+import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612061841';
+import { dontTrackThisBrowser } from '../visit.js?v=202612061841';
 
 const app = $('#app');
 const STATUSES = ['pending', 'confirmed', 'processing', 'completed', 'cancelled'];
@@ -71,7 +71,7 @@ function shell() {
     ${MODE === 'preview' ? '<div class="demo-banner"><b>Preview mode</b>: you’re seeing orders placed in this browser only.</div>' : ''}
     <div class="wrap">
       <nav class="a-tabs" role="tablist">
-        ${[['orders', 'Orders'], ['pickup', 'Pick-up list'], ['rewards', 'Rewards'], ['stats', 'Stats'], ['products', 'Products'], ['bundles', 'Bundles & prices'], ['settings', 'Shop settings'], ['qr', 'QR code']]
+        ${[['orders', 'Orders'], ['pickup', 'Pick-up list'], ['rewards', 'Rewards'], ['stats', 'Stats'], ['visits', 'Visits'], ['products', 'Products'], ['bundles', 'Bundles & prices'], ['settings', 'Shop settings'], ['qr', 'QR code']]
           .map(([id, n]) => `<button role="tab" type="button" data-tab="${id}" aria-selected="${tab === id}">${n}${id === 'orders' ? '<span class="dot" id="newdot" hidden></span>' : ''}</button>`).join('')}
       </nav>
       <div id="view"></div>
@@ -105,7 +105,7 @@ function paintAttention() {
 }
 
 function render() {
-  ({ orders: renderOrders, pickup: renderPickup, rewards: renderRewards, stats: renderStats, products: renderProducts, bundles: renderBundles, settings: renderSettings, qr: renderQR })[tab]();
+  ({ orders: renderOrders, pickup: renderPickup, rewards: renderRewards, stats: renderStats, visits: renderVisits, products: renderProducts, bundles: renderBundles, settings: renderSettings, qr: renderQR })[tab]();
 }
 
 /* =================== REWARDS (Bookworm board prizes) =================== */
@@ -211,6 +211,8 @@ async function onCollect(e) {
 
 /* =================== STATS (visits, from supabase/growth.sql) =================== */
 let statDays = 7;
+const nameOf = id => cat.designs.find(d => d.id === id)?.title || (cat.bundles.find(b => b.id === id) ? cat.bundles.find(b => b.id === id).name + ' bundle' : id);
+const picOf = id => { const d = cat.designs.find(x => x.id === id); return d ? thumbOf(d) : WORM_HEAD; };
 const SOURCE_NAMES = { direct: 'Direct / WhatsApp chat', invite: 'Invite links', instagram: 'Instagram', whatsapp: 'WhatsApp', google: 'Google',
   facebook: 'Facebook', 'x / twitter': 'X / Twitter', tiktok: 'TikTok', linktree: 'Linktree', bing: 'Bing', line: 'LINE' };
 async function renderStats() {
@@ -230,8 +232,6 @@ async function renderStats() {
   }
   const maxDay = Math.max(1, ...days.map(d => d.n));
   const steps = [['Visited the shop', st.visitors], ['Added to cart', st.adders], ['Reached checkout', st.checkouts], ['Ordered', st.buyers]];
-  const nameOf = id => cat.designs.find(d => d.id === id)?.title || (cat.bundles.find(b => b.id === id) ? cat.bundles.find(b => b.id === id).name + ' bundle' : id);
-  const picOf = id => { const d = cat.designs.find(x => x.id === id); return d ? thumbOf(d) : WORM_HEAD; };
   const maxItem = Math.max(1, ...st.items.map(x => x.views));
   const maxSrc = Math.max(1, ...st.sources.map(x => x.visitors));
   const bar = (n, max, label) => `<span class="hbar" title="${esc(label)}"><i style="width:${Math.max(n ? 2 : 0, (n / max) * 100)}%"></i></span>`;
@@ -265,6 +265,124 @@ async function renderStats() {
       </div>
     </div>`;
   v.querySelector('.seg').addEventListener('click', e => { const b = e.target.closest('[data-days]'); if (b) { statDays = +b.dataset.days; renderStats(); } });
+}
+
+/* =================== VISITS (time on page + visit trace, from supabase/visits.sql) =================== */
+let visDays = 7, visWho = '', visShown = 25;
+const PAGE_NAMES = { home: 'Home', shop: 'Shop', product: 'Design page', bundle: 'Bundle page', cart: 'Cart', checkout: 'Checkout', order: 'Order page', game: 'Bookworm game' };
+const pageLabel = p => PAGE_NAMES[p] || p;
+// a friendly made-up name for each device, so the same visitor is easy to spot (it's only a random id underneath)
+const ADJ = ['Sleepy', 'Curious', 'Happy', 'Shy', 'Brave', 'Busy', 'Quiet', 'Sunny', 'Cosy', 'Lucky', 'Gentle', 'Clever', 'Dreamy', 'Giddy', 'Sneaky', 'Merry', 'Bold', 'Snug', 'Wild', 'Calm'];
+const NOUN = ['Owl', 'Moth', 'Fox', 'Bee', 'Cat', 'Frog', 'Snail', 'Mouse', 'Hare', 'Deer', 'Wren', 'Otter', 'Duck', 'Bear', 'Crow', 'Newt', 'Lark', 'Mole', 'Seal', 'Finch'];
+function nickname(id) {
+  let h = 2166136261; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return `${ADJ[h % ADJ.length]} ${NOUN[(h >>> 8) % NOUN.length]}`;
+}
+const dur = s => !s ? '–' : s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m${s % 60 ? ` ${s % 60}s` : ''}` : `${Math.floor(s / 3600)}h ${Math.round((s % 3600) / 60)}m`;
+const wib = (iso, o) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', ...o });
+const GAP = 30 * 60e3;   // 30 minutes without anything = a new visit
+
+// Events → visits: one visitor's events, split wherever they were gone for more than 30 minutes.
+function groupVisits(events, firsts) {
+  const per = {};
+  for (const e of events) (per[e.v] ||= []).push(e);
+  const visits = [];
+  for (const [v, list] of Object.entries(per)) {
+    list.sort((a, b) => a.at.localeCompare(b.at));
+    let cur = null, n = 0;
+    for (const e of list) {
+      const t = Date.parse(e.at);
+      if (!cur || t - cur.end > GAP) {
+        cur = { v, start: t, end: t, ev: [], n: ++n, isNew: Math.abs(Date.parse(firsts[v] || e.at) - t) < 60e3 };
+        visits.push(cur);
+      }
+      cur.ev.push(e);
+      cur.end = Math.max(cur.end, t + (e.t || 0) * 1000);
+    }
+  }
+  for (const x of visits) {
+    const views = x.ev.filter(e => e.k === 'view');
+    x.views = views.length;
+    x.secs = views.reduce((a, e) => a + (e.t || 0), 0);
+    x.src = x.ev.find(e => e.s)?.s || '';
+    x.mobile = x.ev.some(e => e.m);
+    x.added = x.ev.some(e => e.k === 'add');
+    x.ordered = x.ev.some(e => e.k === 'order');
+  }
+  return visits.sort((a, b) => b.start - a.start);
+}
+
+let visData = null;
+async function renderVisits(reload = true) {
+  const v = $('#view'); if (!v) return;
+  if (reload || !visData) {
+    v.innerHTML = '<div class="spinner" role="status" aria-label="Loading"></div>';
+    try { visData = await A.visits(visDays); } catch (e) { console.error(e); v.innerHTML = `<p class="form-error">Could not load visits: ${esc(friendlyError(e))}<br>Has supabase/visits.sql been run?</p>`; return; }
+    if (tab !== 'visits') return;
+  }
+  const st = visData;
+  const all = groupVisits(st.events, st.firsts);
+  const timed = all.filter(x => x.secs > 0);
+  const avgVisit = timed.length ? Math.round(timed.reduce((a, x) => a + x.secs, 0) / timed.length) : 0;
+  const people = new Set(all.map(x => x.v));
+  const back = new Set(all.filter(x => !x.isNew).map(x => x.v));
+  const avg = r => (r.timed ? Math.round(r.secs / r.timed) : 0);
+  const pages = st.pages.filter(r => r.page).sort((a, b) => avg(b) - avg(a) || b.views - a.views);
+  const maxPage = Math.max(1, ...pages.map(avg));
+  const items = st.items.map(r => ({ ...r, avg: avg(r) })).sort((a, b) => b.avg - a.avg);
+  const maxItem = Math.max(1, ...items.map(r => r.avg));
+  const hours = Array.from({ length: 24 }, () => 0);
+  for (const x of all) hours[+wib(x.start, { hour: '2-digit', hourCycle: 'h23' }) % 24]++;
+  const maxHour = Math.max(1, ...hours);
+  const bar = (n, max, label) => `<span class="hbar" title="${esc(label)}"><i style="width:${Math.max(n ? 2 : 0, (n / max) * 100)}%"></i></span>`;
+  const step = e => e.k === 'add' ? `<li class="add">🛒 Added ${esc(nameOf(e.i))}</li>`
+    : e.k === 'order' ? '<li class="ord">✓ Ordered</li>'
+    : `<li><span>${esc(e.i ? `${nameOf(e.i)}` : pageLabel(e.p))}</span>${e.t ? `<small>${dur(e.t)}</small>` : ''}</li>`;
+  const shown = all.filter(x => !visWho || x.v === visWho);
+  const visit = x => `
+    <div class="vvisit">
+      <div class="vv-head">
+        <b>${esc(wib(x.start, { weekday: 'short', day: 'numeric', month: 'short' }))} · ${esc(wib(x.start, { hour: '2-digit', minute: '2-digit' }))}</b>
+        <button type="button" class="vv-who" data-who="${esc(x.v)}" title="See every visit from this device">${esc(nickname(x.v))}</button>
+        <span class="small muted">${x.mobile ? '📱 Phone' : '💻 Computer'}${x.src ? ` · from ${esc(SOURCE_NAMES[x.src] || x.src)}` : ''} · ${x.isNew ? 'first visit' : 'came back'}</span>
+        <span class="vv-tags">${x.ordered ? pill('pay-paid', 'Ordered') : x.added ? pill('pay-unpaid', 'Added to cart') : ''}<span class="vv-dur" title="Time on screen">${x.secs ? dur(x.secs) : ''}</span></span>
+      </div>
+      <ol class="vpath">${x.ev.map(step).join('')}</ol>
+    </div>`;
+  v.innerHTML = `
+    <div class="sec-head" style="margin:10px 0 14px"><div><h2 style="font-size:28px">Visits</h2>
+      <p>How long people stay on each page, and the path each visit took. Still no names: every phone or laptop gets a made-up nickname.<br>Time only counts while the page is on screen (up to 30 minutes a page).</p></div>
+      <div class="seg" role="group" aria-label="Time range">${[[1, '24 hours'], [7, '7 days'], [30, '30 days']].map(([d, l]) => `<button type="button" data-days="${d}" aria-pressed="${visDays === d}">${l}</button>`).join('')}</div></div>
+    <div class="stats">
+      <div class="stat patch pink"><span>Visits</span><b>${all.length}</b></div>
+      <div class="stat patch"><span>Average visit</span><b>${dur(avgVisit)}</b></div>
+      <div class="stat patch green"><span>Pages per visit</span><b>${all.length ? (all.reduce((a, x) => a + x.views, 0) / all.length).toFixed(1) : 0}</b></div>
+      <div class="stat patch clay"><span>Came back</span><b>${back.size} <small style="font-size:.5em">of ${people.size}</small></b></div>
+    </div>
+    <div class="sgrid" style="padding-bottom:0">
+      <div class="panel-box"><h3>Where people spend the most time</h3>
+        ${pages.some(avg) ? `<div class="hrows">${pages.map(r => `<div class="hrow"><span>${esc(pageLabel(r.page))}</span>${bar(avg(r), maxPage, `average ${dur(avg(r))}`)}<b>${dur(avg(r))} <small class="muted">· ${r.views} view${r.views === 1 ? '' : 's'}</small></b></div>`).join('')}</div>
+          <p class="small muted" style="margin:10px 0 0">Average time on screen · how many times the page was opened</p>` : '<p class="muted">No time measured yet. It starts with visits after this update.</p>'}
+      </div>
+      <div class="panel-box"><h3>Designs people look at longest</h3>
+        ${items.length ? `<div class="hrows">${items.map(r => `<div class="hrow item"><span><img src="${esc(picOf(r.item))}" alt="">${esc(nameOf(r.item))}</span>${bar(r.avg, maxItem, `average ${dur(r.avg)}`)}<b>${dur(r.avg)} <small class="muted">· ${r.views} view${r.views === 1 ? '' : 's'}</small></b></div>`).join('')}</div>` : '<p class="muted">No time measured on design pages yet.</p>'}
+      </div>
+    </div>
+    <div class="panel-box"><h3>What time people visit</h3>
+      <div class="vbars" role="img" aria-label="Visits by hour of the day">${hours.map((n, h) => `<span class="vb" title="${String(h).padStart(2, '0')}:00–${String(h).padStart(2, '0')}:59: ${n} visit${n === 1 ? '' : 's'}"><i style="height:${(n / maxHour) * 100}%"></i><em>${n || ''}</em></span>`).join('')}</div>
+      <div class="vlabels" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
+    </div>
+    <div class="panel-box vtrace"><div class="vt-head"><h3>Visit trace</h3>
+      ${visWho ? `<span class="small">Only <b>${esc(nickname(visWho))}</b> (${shown.length} visit${shown.length === 1 ? '' : 's'}) <button type="button" class="btn sm alt" data-who="">Show everyone</button></span>` : '<span class="small muted">Newest first. Tap a nickname to see all their visits.</span>'}</div>
+      ${shown.length ? shown.slice(0, visShown).map(visit).join('') : '<p class="muted">No visits in this time range.</p>'}
+      ${shown.length > visShown ? `<button type="button" class="btn sm alt" id="vmore" style="margin-top:12px">Show more (${shown.length - visShown} left)</button>` : ''}
+    </div>`;
+  v.querySelector('.seg').addEventListener('click', e => { const b = e.target.closest('[data-days]'); if (b) { visDays = +b.dataset.days; visShown = 25; renderVisits(); } });
+  v.querySelector('.vtrace').addEventListener('click', e => {
+    const w = e.target.closest('[data-who]');
+    if (w) { visWho = w.dataset.who; visShown = 25; renderVisits(false); $('.vtrace')?.scrollIntoView({ block: 'start' }); return; }
+    if (e.target.closest('#vmore')) { visShown += 25; renderVisits(false); }
+  });
 }
 
 /* =================== ORDERS =================== */

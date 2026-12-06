@@ -6,8 +6,8 @@
 // Chapter 2: coming soon. The hide-and-seek game built for it is parked in parked/hide-and-seek/
 //   (not uploaded); its README says how to bring it back.
 // Everything is saved on this device only (localStorage bw_story), never on the server.
-import { SFX, audio, loadClip } from './sfx.js?v=202612060227';
-import { flipBook } from './flip.js?v=202612060227';
+import { SFX, audio, loadClip } from './sfx.js?v=202612061841';
+import { flipBook } from './flip.js?v=202612061841';
 
 const KEY = 'bw_story';
 // The comic shows the worms peeking in. The pink worm is half body, like on the homepage: head and neck, the neck running
