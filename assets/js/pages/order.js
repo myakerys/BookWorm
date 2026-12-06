@@ -1,10 +1,10 @@
-import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612062217';
-import { orderText } from '../pricing.js?v=202612062217';
-import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD } from '../ui.js?v=202612062217';
-import { SEED } from '../seed.js?v=202612062217';
-import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612062217';
-import { celebrate } from '../celebrate.js?v=202612062217';
-import { inviteLink, track } from '../visit.js?v=202612062217';
+import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612062229';
+import { orderText } from '../pricing.js?v=202612062229';
+import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD } from '../ui.js?v=202612062229';
+import { SEED } from '../seed.js?v=202612062229';
+import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612062229';
+import { celebrate } from '../celebrate.js?v=202612062229';
+import { inviteLink, track } from '../visit.js?v=202612062229';
 
 // The Bookworm board card: a yellow ladder like the ones on the board, out of its hole, with a gold sparkle at the top (the prize).
 const LADDER = (() => {
@@ -33,7 +33,88 @@ const BOW = `<svg class="pc-bow" viewBox="0 0 80 72" aria-hidden="true">
       <rect x="33.5" y="24.5" width="13" height="15" rx="4.5" fill="#b4506a"/>
     </g>
   </svg>`;
-const TICKET = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h15A1.5 1.5 0 0 1 21 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5V14a2 2 0 0 0 0-4z"/><path d="M15 6.5v11" stroke-dasharray="2 2.2"/></svg>';
+const DL = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>';
+
+// The pick-up ticket as a picture to save. It reads the card's own text, so it comes out in the language on screen.
+async function ticketPng(card) {
+  const text = sel => (card.querySelector(sel)?.innerText || '').trim();
+  const pay = card.querySelector('.pc-pay');
+  const tone = pay?.classList.contains('ok') ? ['#dfe9cf', '#4f6b3a'] : pay?.classList.contains('due') ? ['#fff4d6', '#9a5b12'] : ['#f3eadb', '#4a1d24'];
+  const F = '"Bricolage Grotesque", system-ui, sans-serif', INK = '#4a1d24', SOFT = '#7b5157', PAPER = '#fbf6ef';
+  await Promise.all(['800 56px', '700 13px', '600 16px', '400 14px'].map(w => document.fonts.load(`${w} ${F}`).catch(() => {})));
+  const bow = await new Promise(res => {
+    const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null);
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(BOW.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="246" height="222" '));
+  });
+  const W = 360, S = 3, X = 20, CW = W - 40, IN = CW - 48, TOP = 34;
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  const wrap = (t, font, max) => {
+    g.font = font; const out = [];
+    for (const para of t.split('\n')) {
+      let line = '';
+      for (const w of para.trim().split(/\s+/)) {
+        const next = line ? line + ' ' + w : w;
+        if (line && g.measureText(next).width > max) { out.push(line); line = w; } else line = next;
+      }
+      if (line) out.push(line);
+    }
+    return out;
+  };
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const run = (draw, cardH) => {
+    if (draw) {
+      g.fillStyle = PAPER; g.fillRect(0, 0, W, c.height / S);
+      rr(X, TOP, CW, cardH, 16); g.fillStyle = '#f5ddd7'; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke();
+      rr(X + 7, TOP + 7, CW - 14, cardH - 14, 11); g.setLineDash([6, 4]); g.strokeStyle = 'rgba(191,143,124,.7)'; g.stroke(); g.setLineDash([]);
+    }
+    let y = TOP + 26;
+    const put = (t, font, color, lh, gap = 0) => {
+      y += gap;
+      for (const l of wrap(t, font, IN)) { y += lh; if (draw) { g.font = font; g.fillStyle = color; g.fillText(l, W / 2, y); } }
+    };
+    put(text('.pc-k'), `700 13px ${F}`, SOFT, 16);
+    put(text('.pc-code'), `800 56px ${F}`, INK, 56, 6);
+    put(text('.pc-name'), `800 24px ${F}`, INK, 28, 8);
+    if (pay) {   // the payment pill
+      const font = `800 15px ${F}`, ls = wrap(text('.pc-pay'), font, IN - 28);
+      g.font = font;
+      const pw = Math.max(...ls.map(l => g.measureText(l).width)) + 30, ph = ls.length * 19 + 14;
+      y += 14;
+      if (draw) {
+        rr(W / 2 - pw / 2, y, pw, ph, Math.min(ph / 2, 18)); g.fillStyle = tone[0]; g.fill(); g.strokeStyle = tone[1]; g.lineWidth = 2; g.stroke();
+        g.fillStyle = tone[1]; ls.forEach((l, i) => g.fillText(l, W / 2, y + 7 + 15 + i * 19));
+      }
+      y += ph;
+    }
+    y += 20;   // the tear line, with a notch bitten out of each side
+    if (draw) {
+      g.setLineDash([6, 4]); g.strokeStyle = 'rgba(180,80,106,.55)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(X + 14, y); g.lineTo(X + CW - 14, y); g.stroke(); g.setLineDash([]);
+      for (const [cx, a] of [[X, -Math.PI / 2], [X + CW, Math.PI / 2]]) {
+        g.beginPath(); g.arc(cx, y, 13, 0, Math.PI * 2); g.fillStyle = PAPER; g.fill();
+        g.beginPath(); g.arc(cx, y, 13, a, a + Math.PI); g.strokeStyle = INK; g.lineWidth = 2; g.stroke();
+      }
+    }
+    put(text('.pc-items'), `600 16px ${F}`, INK, 24, 8);
+    put(text('.pc-where'), `400 14px ${F}`, SOFT, 20, 8);
+    put(text('.pc-foot'), `400 13px ${F}`, SOFT, 18, 8);
+    y += 20;
+    const h = y - TOP;
+    if (draw) {
+      g.font = `800 20px ${F}`; g.fillStyle = '#b4506a'; g.fillText('bookworm', W / 2, y + 34);
+      if (bow) { g.save(); g.translate(X - 12 + 41, TOP - 22 + 37); g.rotate(-16 * Math.PI / 180); g.drawImage(bow, -41, -37, 82, 74); g.restore(); }
+    }
+    return h;
+  };
+  g.textAlign = 'center';
+  const cardH = run(false);
+  c.width = W * S; c.height = (TOP + cardH + 52) * S;
+  g.scale(S, S); g.textAlign = 'center';
+  run(true, cardH);
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+
+const TICKET ='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h15A1.5 1.5 0 0 1 21 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5V14a2 2 0 0 0 0-4z"/><path d="M15 6.5v11" stroke-dasharray="2 2.2"/></svg>';
 
 renderChrome('track', SEED.settings);
 const page = $('#page');
@@ -84,8 +165,10 @@ async function load() {
     <div class="order-hero">
       <img src="${WORM}" alt="">
       <h1 style="font-size:clamp(36px,8vw,56px);margin-top:8px">${isNew ? 'You climbed the <span class="script">ladder</span>!' : 'Your <span class="script">order</span>'}</h1>
-      <p class="lede" style="margin:10px auto 0">${isNew ? 'Your order is in. Screenshot this or save the link.' : 'Here’s where things stand.'}</p>
-      <div class="order-code">${esc(o.code)}</div>
+      <p class="lede" style="margin:10px auto 0">${isNew ? 'Your order is in. Save the link to come back to this page.' : 'Here’s where things stand.'}</p>
+      ${['completed', 'cancelled'].includes(o.status)
+        ? `<div class="order-code" data-noi18n>${esc(o.code)}</div>`
+        : `<button class="btn pickup-btn" type="button" id="showcard">${TICKET} ${o.fulfillment === 'delivery' ? 'Show this when we meet' : 'Show this at pick-up'}</button>`}
       ${MODE === 'preview' ? '<p class="small muted" style="margin-top:10px">Preview mode: this order is saved on this device only.<br>Send it to us on WhatsApp so we actually see it.</p>' : ''}
     </div>
 
@@ -142,7 +225,6 @@ async function load() {
       <h2>Collect</h2>
       <p style="margin:0">${o.fulfillment === 'delivery' ? 'Delivery to:<br>' + lines2br(o.address) : esc(s.pickup_label) + (s.pickup_detail ? ' · ' + esc(s.pickup_detail) : '')}</p>
       <p class="small muted" style="margin:8px 0 0">For ${esc(o.customer_name)} · ${esc(o.contact)}</p>
-      ${['completed', 'cancelled'].includes(o.status) ? '' : `<button class="btn block" type="button" id="showcard" style="margin-top:14px">${TICKET} ${o.fulfillment === 'delivery' ? 'Show this when we meet' : 'Show this at pick-up'}</button>`}
     </section>
 
     <div style="display:flex;gap:12px;flex-wrap:wrap;padding-bottom:64px">
@@ -213,8 +295,26 @@ async function load() {
         <div class="pc-tear" aria-hidden="true"></div>
         <p class="pc-items">${items}</p>
         <p class="pc-where">${o.fulfillment === 'delivery' ? lines2br(o.address) : esc(s.pickup_label) + (s.pickup_detail ? '<br>' + esc(s.pickup_detail) : '')}</p>
-        <p class="small muted" style="margin:10px 0 0">Show this screen to us when you collect your order.</p>
-      </div>`);
+        <p class="small muted pc-foot" style="margin:10px 0 0">Show this screen to us when you collect your order.</p>
+      </div>
+      <button class="btn block" type="button" id="dl-ticket" style="margin-top:16px">${DL} Download ticket</button>`, (body, close) => {
+      body.closest('.sheet').classList.add('pop');   // pops up in the middle, not from the bottom
+      // Draw the picture as soon as it opens, so the tap can go straight to the phone's save/share sheet.
+      let png = null;
+      setTimeout(() => { png = ticketPng(body.querySelector('.pickcard')).catch(() => null); }, 150);
+      body.querySelector('#dl-ticket').addEventListener('click', async () => {
+        const blob = await (png || (png = ticketPng(body.querySelector('.pickcard'))));
+        if (!blob) return;
+        const file = new File([blob], `bookworm-${o.code}.png`, { type: 'image/png' });
+        if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+          try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = file.name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      });
+    });
   });
 
   $('#copy').addEventListener('click', async () => {

@@ -159,7 +159,7 @@ const T = {
   'Orders placed on this device.': 'Pesanan dari perangkat ini.', 'No orders on this device yet.': 'Belum ada pesanan di perangkat ini.',
   'Use the link from your order page or WhatsApp.': 'Pakai link dari halaman pesanan atau WhatsApp.',
   'Start shopping': 'Mulai belanja', 'My orders': 'Pesananku',
-  'Your order is in. Screenshot this or save the link.': 'Pesananmu sudah masuk. Screenshot halaman ini atau simpan link-nya.',
+  'Your order is in. Save the link to come back to this page.': 'Pesananmu sudah masuk. Simpan link-nya supaya bisa kembali ke halaman ini.',
   'Here’s where things stand.': 'Ini status terbarunya.',
   'This order was cancelled. Message us if that’s a surprise.': 'Pesanan ini dibatalkan. Kabari kami kalau ini tidak terduga.',
   'Order progress': 'Progres pesanan', 'Received': 'Diterima', 'Confirmed': 'Dikonfirmasi', 'Making': 'Dibuat', 'Done': 'Selesai',
@@ -172,7 +172,7 @@ const T = {
   'Items': 'Item', 'Your design files': 'File desainmu', '✓ Received': '✓ Diterima',
   'Have a finished design? Upload it here and we’ll print it as is.': 'Punya desain jadi? Unggah di sini, kami cetak apa adanya.',
   'Add another file': 'Tambah file lain', 'Upload design': 'Unggah desain', 'Delivery to:': 'Diantar ke:',
-  'Send to Bookworm on WhatsApp': 'Kirim ke Bookworm lewat WhatsApp', 'Copy order link': 'Salin link pesanan',
+  'Send to Bookworm on WhatsApp': 'Kirim ke Bookworm lewat WhatsApp', 'Copy order link': 'Salin link pesanan', 'Download ticket': 'Unduh tiket',
   'Back to shop': 'Kembali ke toko', 'Link copied ✓': 'Link tersalin ✓',
   // invite a friend (order page)
   '🎲 Invite a friend, get a dice roll': '🎲 Ajak teman, dapat lemparan dadu',

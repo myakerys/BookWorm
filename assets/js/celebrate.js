@@ -1,7 +1,7 @@
 // "You got dice rolls!" pop-up: confetti poppers from both sides of the screen, a party-popper sound,
 // and a button to the prize board. Shown once per order on this device (see order.js).
-import { lang } from './i18n.js?v=202612062217';
-import { holdMedia } from './sfx.js?v=202612062217';
+import { lang } from './i18n.js?v=202612062229';
+import { holdMedia } from './sfx.js?v=202612062229';
 
 const COLORS = ['#e2758f', '#d8c441', '#7b9a5a', '#fbf6ef', '#b04a63', '#5b8fd0', '#f2a65a'];
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
