@@ -342,7 +342,7 @@ h3 { font-size: 21px; letter-spacing: -0.02em; }
 .grid { display: grid; gap: 22px 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 720px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 22px; } }
 @media (min-width: 1040px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(170px, 46%); gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 16px 14px; margin: 0 -16px; scrollbar-width: thin; }
+.rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 42%); gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; padding: 4px 16px 14px; margin: 0 -16px; scrollbar-width: thin; }
 .rail > * { scroll-snap-align: start; }
 @media (min-width: 720px) { .rail { grid-auto-columns: minmax(220px, 23%); } }
 .card { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -352,6 +352,9 @@ h3 { font-size: 21px; letter-spacing: -0.02em; }
 .card:hover .tile img { transform: translateY(-4px) rotate(-1.5deg); }
 .cat-clip .tile, .tile.cat-clip { background: var(--sage-soft); }
 .cat-mag .tile, .tile.cat-mag { background: var(--blush); }
+/* on the pink homepage band a pink tile blends in and only its dotted outline shows: put the dots on the tile's edge
+   so they line up with the text under the card */
+.band-pink .cat-mag .tile::after, .band-pink .tile.cat-mag::after { inset: 0; border-radius: var(--r); }
 .cat-bundle .tile, .tile.cat-bundle { background: var(--clay-soft); }
 .card .no { position: absolute; top: 13px; left: 15px; font-weight: 800; font-size: 15px; z-index: 2; }
 .card .zoom { position: absolute; top: 9px; right: 9px; z-index: 3; width: 38px; height: 38px; border-radius: 999px; border: 2px solid var(--ink); background: var(--white); display: grid; place-items: center; cursor: pointer; }
