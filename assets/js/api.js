@@ -2,9 +2,9 @@
 //  • LIVE mode  — config.js has Supabase keys: real database, storage and login.
 //  • PREVIEW mode — no keys yet: everything is kept in this browser only, so the
 //    whole flow can be tried before the database exists. Nothing is sent anywhere.
-import { CONFIG, IS_LIVE } from './config.js?v=202612061945';
-import { SEED } from './seed.js?v=202612061945';
-import { priceCart, orderItems } from './pricing.js?v=202612061945';
+import { CONFIG, IS_LIVE } from './config.js?v=202612062003';
+import { SEED } from './seed.js?v=202612062003';
+import { priceCart, orderItems } from './pricing.js?v=202612062003';
 
 export const MODE = IS_LIVE ? 'live' : 'preview';
 
@@ -129,6 +129,10 @@ const live = {
     async stats(days) { const c = await sb(); return must(await c.rpc('admin_stats', { p_days: days })); },
     async visits(days) { const c = await sb(); return must(await c.rpc('admin_visits', { p_days: days })); },
     async redeemPrize(id, redeemed) { const c = await sb(); must(await c.rpc('admin_redeem_prize', { p_id: id, p_redeemed: redeemed })); },
+    async me() { const c = await sb(); return must(await c.rpc('admin_me')); },
+    async team() { const c = await sb(); return must(await c.rpc('admin_team')); },
+    async changes(limit = 300) { const c = await sb(); return must(await c.rpc('admin_changes', { p_limit: limit })); },
+    async setMyName(name) { const c = await sb(); must(await c.rpc('set_my_name', { p_name: name })); },
     async session() {
       const c = await sb();
       const { data } = await c.auth.getSession();
@@ -244,6 +248,10 @@ const preview = {
     async stats() { return { visitors: 0, views: 0, mobile: 0, adders: 0, checkouts: 0, buyers: 0, days: [], items: [], sources: [], invites: 0 }; },
     async visits() { return { pages: [], items: [], events: [], firsts: {} }; },
     async redeemPrize() { /* nothing in preview */ },
+    async me() { const u = read('bw_demo_admin', {}); return { name: u.name || '', owner: true }; },
+    async team() { const u = read('bw_demo_admin', {}); return [{ name: u.name || '', owner: true, me: true, since: new Date().toISOString() }]; },
+    async changes() { return []; },
+    async setMyName(name) { const u = read('bw_demo_admin', {}); u.name = name; write('bw_demo_admin', u); },
     async session() { return read('bw_demo_admin', null); },
     async signIn(email) { const u = { email: email || 'preview@bookworm', preview: true }; write('bw_demo_admin', u); return u; },
     async signOut() { localStorage.removeItem('bw_demo_admin'); },

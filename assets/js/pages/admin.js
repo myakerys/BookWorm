@@ -1,15 +1,15 @@
 // Staff dashboard: orders, products, bundles & prices, settings, QR code.
-import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612061945';
-import { CONFIG } from '../config.js?v=202612061945';
-import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612061945';
-import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612061945';
-import { dontTrackThisBrowser } from '../visit.js?v=202612061945';
+import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612062003';
+import { CONFIG } from '../config.js?v=202612062003';
+import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612062003';
+import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612062003';
+import { dontTrackThisBrowser } from '../visit.js?v=202612062003';
 
 const app = $('#app');
 const STATUSES = ['pending', 'confirmed', 'processing', 'completed', 'cancelled'];
 const PAY = { unpaid: 'Unpaid', proof_submitted: 'Proof to check', paid: 'Paid', rejected: 'Proof rejected', refunded: 'Refunded' };
 const A = api.admin;
-let user, cat, idx, orders = [], tab = sessionStorage.getItem('bw_admin_tab') || 'orders';
+let user, me = null, cat, idx, orders = [], tab = sessionStorage.getItem('bw_admin_tab') || 'orders';
 const seen = new Set(JSON.parse(localStorage.getItem('bw_admin_seen') || '[]'));
 const f = { q: '', status: 'open', pay: 'all' };
 
@@ -21,6 +21,7 @@ async function start() {
   try { user = await A.session(); } catch (e) { console.error(e); user = null; }
   if (!user || user.notAdmin) return login(user?.notAdmin ? `${user.email} is not an admin. Ask the owner to add you (SETUP.md, step 4).` : '');
   dontTrackThisBrowser();   // staff visits to the shop don't count in Stats
+  try { me = await A.me(); } catch (e) { console.warn('names need supabase/team.sql', e); me = null; }
   try {
     cat = await loadCatalog({ fresh: true, raw: true }); idx = indexCatalog(cat);
   } catch (e) { app.innerHTML = `<p class="form-error wrap">${esc(friendlyError(e))}</p>`; return; }
@@ -65,13 +66,13 @@ function shell() {
     <div class="a-top"><div class="wrap">
       <a class="logo" href="./" target="_blank" rel="noopener"><img src="${WORM_HEAD}" alt=""><span>bookworm</span></a>
       <span class="pill pink" style="font-size:12px">Staff</span>
-      <span class="who">${esc(user.email || '')}</span>
+      <span class="who" id="who">${esc(me?.name || user.email || '')}</span>
       <button class="btn sm alt" type="button" id="out">Sign out</button>
     </div></div>
     ${MODE === 'preview' ? '<div class="demo-banner"><b>Preview mode</b>: you’re seeing orders placed in this browser only.</div>' : ''}
     <div class="wrap">
       <nav class="a-tabs" role="tablist">
-        ${[['orders', 'Orders'], ['pickup', 'Pick-up list'], ['rewards', 'Rewards'], ['stats', 'Stats'], ['visits', 'Visits'], ['products', 'Products'], ['bundles', 'Bundles & prices'], ['settings', 'Shop settings'], ['qr', 'QR code']]
+        ${[['orders', 'Orders'], ['pickup', 'Pick-up list'], ['rewards', 'Rewards'], ['stats', 'Stats'], ['visits', 'Visits'], ['products', 'Products'], ['bundles', 'Bundles & prices'], ['settings', 'Shop settings'], ['log', 'Team & changes'], ['qr', 'QR code']]
           .map(([id, n]) => `<button role="tab" type="button" data-tab="${id}" aria-selected="${tab === id}">${n}${id === 'orders' ? '<span class="dot" id="newdot" hidden></span>' : ''}</button>`).join('')}
       </nav>
       <div id="view"></div>
@@ -79,6 +80,101 @@ function shell() {
   $('#out').addEventListener('click', async () => { await A.signOut(); location.reload(); });
   $('.a-tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; sessionStorage.setItem('bw_admin_tab', tab); $$('.a-tabs [data-tab]').forEach(x => x.setAttribute('aria-selected', x === b)); render(); } });
   refreshOrders().then(render);
+  if (me && !me.name) askName();   // first time: pick the name the team sees instead of your email
+}
+
+/* =================== TEAM & CHANGES (from supabase/team.sql) =================== */
+function askName() {
+  sheet('Your name', `
+    <form id="nameform" novalidate>
+      <p class="muted" style="margin-top:0">This is how you show up in the staff page and the change log, instead of your email.</p>
+      <label class="field"><span>Name</span><input class="input" name="name" maxlength="30" required value="${esc(me?.name || '')}" autocomplete="nickname"></label>
+      <p class="form-error" id="nerr" hidden></p>
+      <button class="btn block" type="submit">Save</button>
+    </form>`, (body, close) => {
+    const form = body.querySelector('#nameform'), input = form.elements.name;
+    setTimeout(() => input.focus(), 50);
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = input.value.trim();
+      if (!name) { input.focus(); return; }
+      try {
+        await A.setMyName(name);
+        me = { ...(me || {}), name };
+        $('#who').textContent = name;
+        close(); toast('Name saved ✓');
+        if (tab === 'log') renderLog();
+      } catch (err) { $('#nerr', body).textContent = friendlyError(err); $('#nerr', body).hidden = false; }
+    });
+  });
+}
+
+const AREA = { order: 'order', design: 'design', bundle: 'bundle', price: 'the price of', settings: 'the shop settings', prize: 'prize code' };
+const ACT = { added: 'added', changed: 'changed', deleted: 'deleted' };
+const FIELD = {
+  status: 'Status', payment_status: 'Payment', admin_note: 'Note', customer_name: 'Name', contact: 'WhatsApp', address: 'Address',
+  fulfillment: 'Pick-up / delivery', payment_method: 'Pay by', items: 'Items', total: 'Total', proof_path: 'Payment proof',
+  price: 'Price', available: 'On sale', title: 'Title', author: 'Author', description: 'Description', images: 'Photos', thumb: 'Thumbnail',
+  number: 'Number', category: 'Type', sort: 'Position', blurb: 'Description', slots: 'Slots', name: 'Name',
+  store_open: 'Taking orders', announcement: 'Announcement', pickup_label: 'Pick-up text', pickup_detail: 'Pick-up detail',
+  delivery_enabled: 'Delivery', delivery_label: 'Delivery text', whatsapp: 'WhatsApp', instagram: 'Instagram', bank_info: 'Bank info',
+  qris_url: 'QRIS picture', about: 'About text', preorder_ends: 'Pre-order closes', redeemed_at: 'Used',
+};
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+function fmtVal(k, v) {
+  if (k === 'redeemed_at') return v ? 'used' : 'not used';
+  if (v === null || v === undefined || v === '') return '(empty)';
+  if (k === 'payment_status') return PAY[v] || v;
+  if (k === 'status') return cap(String(v));
+  if (typeof v === 'boolean') return k === 'store_open' ? (v ? 'open' : 'closed') : v ? 'yes' : 'no';
+  if (['price', 'total', 'discount', 'regular_total'].includes(k) && typeof v === 'number') return rp(v);
+  if (k === 'images' && Array.isArray(v)) return `${v.length} photo${v.length === 1 ? '' : 's'}`;
+  if (k === 'preorder_ends') return wib(v, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  if (typeof v === 'object') return '(updated)';
+  const s = String(v);
+  return s.length > 60 ? s.slice(0, 57) + '…' : s;
+}
+const changeLine = c => Object.entries(c.changes || {}).map(([k, [a, b]]) =>
+  `<li><span class="muted">${esc(FIELD[k] || cap(k.replace(/_/g, ' ')))}:</span> ${typeof a === 'object' && a && typeof b === 'object' && k !== 'images'
+    ? 'updated' : `${esc(fmtVal(k, a))} → <b>${esc(fmtVal(k, b))}</b>`}</li>`).join('');
+
+let logWho = '';
+async function renderLog() {
+  const v = $('#view'); if (!v) return;
+  v.innerHTML = '<div class="spinner" role="status" aria-label="Loading"></div>';
+  let team, log;
+  try { [team, log] = await Promise.all([A.team(), A.changes(300)]); }
+  catch (e) { console.error(e); v.innerHTML = `<p class="form-error">Could not load the team: ${esc(friendlyError(e))}<br>Has supabase/team.sql been run?</p>`; return; }
+  if (tab !== 'log') return;
+  const people = [...new Set(log.map(x => x.who))];
+  const shown = log.filter(x => !logWho || x.who === logWho);
+  let lastDay = '';
+  const rows = shown.map(x => {
+    const day = wib(x.at, { weekday: 'long', day: 'numeric', month: 'short' });
+    const head = day !== lastDay ? `<li class="cl-day">${esc(day)}</li>` : ''; lastDay = day;
+    return `${head}<li class="cl-row">
+      <time>${esc(wib(x.at, { hour: '2-digit', minute: '2-digit' }))}</time>
+      <div><p><b>${esc(x.who)}</b> ${ACT[x.action] || x.action} ${AREA[x.area] || x.area}${x.target ? ` <b>${esc(x.target)}</b>` : ''}</p>
+        ${x.action === 'changed' ? `<ul class="cl-changes">${changeLine(x)}</ul>` : ''}</div></li>`;
+  }).join('');
+  v.innerHTML = `
+    <section class="patch white team-box">
+      <div class="sec-head" style="margin:0 0 12px"><div><h2 style="font-size:24px;margin:0">Team</h2>
+        <p class="small muted" style="margin:4px 0 0">Only the owner can add or remove staff (in Supabase). Nobody can edit or delete the change log.</p></div>
+        <button class="btn sm alt" type="button" id="rename">Change my name</button></div>
+      <ul class="team">${team.map(t => `<li><span class="tm-name">${esc(t.name || '(no name yet)')}</span>
+        ${t.owner ? '<span class="status-pill st-completed">Owner</span>' : '<span class="status-pill st-confirmed">Staff</span>'}
+        ${t.me ? '<span class="small muted">you</span>' : ''}</li>`).join('')}</ul>
+    </section>
+    <section style="margin-top:28px">
+      <div class="sec-head" style="margin:0 0 10px"><div><h2 style="font-size:24px;margin:0">Change log</h2>
+        <p class="small muted" style="margin:4px 0 0">Every change made in this staff page: orders, products, bundles, prices, settings and prize codes. Times in WIB.</p></div>
+        ${people.length > 1 ? `<label class="field" style="margin:0;min-width:160px"><span class="sr">Show changes by</span>
+          <select class="input" id="logwho"><option value="">Everyone</option>${people.map(p => `<option ${p === logWho ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>` : ''}</div>
+      ${shown.length ? `<ul class="changelog">${rows}</ul>` : '<p class="muted">No changes yet. They’ll show up here as soon as someone edits something.</p>'}
+    </section>`;
+  $('#rename').addEventListener('click', askName);
+  $('#logwho')?.addEventListener('change', e => { logWho = e.target.value; renderLog(); });
 }
 
 async function refreshOrders() {
@@ -105,7 +201,7 @@ function paintAttention() {
 }
 
 function render() {
-  ({ orders: renderOrders, pickup: renderPickup, rewards: renderRewards, stats: renderStats, visits: renderVisits, products: renderProducts, bundles: renderBundles, settings: renderSettings, qr: renderQR })[tab]();
+  ({ orders: renderOrders, pickup: renderPickup, rewards: renderRewards, stats: renderStats, visits: renderVisits, products: renderProducts, bundles: renderBundles, settings: renderSettings, log: renderLog, qr: renderQR })[tab]();
 }
 
 /* =================== REWARDS (Bookworm board prizes) =================== */
