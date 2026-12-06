@@ -13,6 +13,7 @@ addEventListener('storage', e => { if (e.key === 'bw_sound') { on = e.newValue !
 // Call this inside a tap/click: browsers only allow sound to start after the visitor touches the page.
 export const audio = () => {
   if (!on) return null;
+  holdMedia();   // plays even with the iPhone on silent (see below)
   try {
     if (!ac) {
       ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -28,6 +29,38 @@ export const audio = () => {
   } catch { return null; }
   return ac;
 };
+// iPhones mute web sound when the ringer switch is on silent, but never a playing video or song. People don't know the
+// site has sound, so it plays like media (the sound buttons mute it instead). Two ways, so it works on old and new iPhones:
+//   1. newer Safari: navigator.audioSession.type = 'playback' (set before the sound engine starts)
+//   2. any iPhone: a silent, looping audio clip plays while sound is on; while it plays, the page counts as "playing
+//      media", so the effects ring out too. It starts on a tap (phones need one), pauses when the page is hidden.
+export function mediaMode() {
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch { /* not supported */ }
+}
+mediaMode();
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let hold = null;
+function silentClip() {
+  const rate = 8000, n = rate, b = new Uint8Array(44 + n), v = new DataView(b.buffer);   // 1 s of 8-bit silence (.wav)
+  const str = (o, s) => [...s].forEach((c, i) => { b[o + i] = c.charCodeAt(0); });
+  str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVE'); str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  str(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+export function holdMedia() {
+  if (!IOS || !on || document.visibilityState !== 'visible') return;
+  if (!hold) {
+    hold = document.createElement('audio');
+    hold.src = silentClip(); hold.loop = true; hold.preload = 'auto';
+    hold.setAttribute('playsinline', ''); hold.setAttribute('x-webkit-airplay', 'deny'); hold.disableRemotePlayback = true;
+  }
+  if (hold.paused) hold.play().catch(() => {});
+}
+const dropHold = () => { if (hold && !hold.paused) hold.pause(); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') dropHold(); });
+addEventListener('pagehide', dropHold);
+addEventListener('sound:change', () => { if (!on) dropHold(); });
 // Phones (Safari on iPhone especially) interrupt the page's sound when you leave it: tapping Follow (Instagram),
 // switching apps, locking the screen. Coming back, that old sound engine can stay stuck and silent until a refresh.
 // So when the page is shown again and the sound isn't running, it's thrown away; the next sound or tap makes a fresh
@@ -39,7 +72,7 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('pageshow', e => { if (e.persisted && ac && ac.state !== 'running') { try { ac.close(); } catch { /* ignore */ } ac = null; bus = null; } });   // back/forward cache
 // any tap wakes a sleeping sound engine back up (browsers only let sound start after a touch)
-addEventListener('pointerdown', () => { if (on && ac && ac.state !== 'running') audio(); }, { capture: true, passive: true });
+addEventListener('pointerdown', () => { if (on && ac && (ac.state !== 'running' || (hold && hold.paused))) audio(); }, { capture: true, passive: true });
 function tone(freq, at, dur, { type = 'sine', vol = .15, to = 0, attack = .012 } = {}) {
   const c = audio(); if (!c) return;
   const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();

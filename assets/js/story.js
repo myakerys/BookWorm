@@ -6,8 +6,8 @@
 // Chapter 2: coming soon. The hide-and-seek game built for it is parked in parked/hide-and-seek/
 //   (not uploaded); its README says how to bring it back.
 // Everything is saved on this device only (localStorage bw_story), never on the server.
-import { SFX, audio, loadClip } from './sfx.js?v=202612062003';
-import { flipBook } from './flip.js?v=202612062003';
+import { SFX, audio, loadClip, soundOn, setSound } from './sfx.js?v=202612062050';
+import { flipBook } from './flip.js?v=202612062050';
 
 const KEY = 'bw_story';
 // The comic shows the worms peeking in. The pink worm is half body, like on the homepage: head and neck, the neck running
@@ -45,6 +45,11 @@ export function chaptersNav(active) {
 }
 
 /* ---------- the comic ---------- */
+// speaker icon for the comic's mute button: sound waves when on, a cross when muted
+const SND_ICON = on => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/>${on
+    ? '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'
+    : '<path d="m16 9.5 5 5M21 9.5l-5 5"/>'}</svg>`;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // Seven panels, the last one a full-width finale. Scenery inside them: the hill top is .hill (the board's grass) and the heads peek up from behind it;
 // skies, sunburst rays, zoom lines and starbursts are CSS backgrounds; .sfx is the big sound-effect lettering.
@@ -120,6 +125,7 @@ export function showComic() {
     wrap.className = 'comic-wrap';
     wrap.innerHTML = `<div class="cbook" role="dialog" aria-modal="true" aria-label="Bookworm comic" tabindex="-1">
         <button class="comic-x" type="button" aria-label="Close">✕</button>
+        <button class="comic-snd" type="button"></button>
         <div class="leaves">
           <section class="leaf cover" data-leaf="cover"><img src="assets/img/game/pink-head.webp" alt=""></section>
           <section class="leaf page" data-leaf="ch1">
@@ -146,6 +152,7 @@ export function showComic() {
     const close = () => {
       if (closed) return; closed = true;
       book.stop();
+      removeEventListener('sound:change', paintSnd);
       wrap.classList.add('bye');
       document.documentElement.classList.remove('comic-open');
       removeEventListener('keydown', keys);
@@ -208,7 +215,17 @@ export function showComic() {
       play();
     }));
 
-    audio();
+    // mute / unmute, like a video: shared with the sound button on the board
+    const snd = $('.comic-snd');
+    function paintSnd() {
+      snd.innerHTML = `${SND_ICON(soundOn())}<span class="sr">${soundOn() ? 'Turn sound off' : 'Turn sound on'}</span>`;
+      snd.classList.toggle('off', !soundOn());
+    }
+    paintSnd();
+    addEventListener('sound:change', paintSnd);
+    snd.addEventListener('click', () => { setSound(!soundOn()); if (soundOn()) { audio(); SFX.pop(); } });
+
+    audio();   // (plays even with an iPhone on silent: see sfx.js)
     loadClip('fart'); loadClip('angry');   // fetch the recorded sounds now so they play right on cue
     $('.cbook').focus({ preventScroll: true });
   });

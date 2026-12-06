@@ -855,6 +855,9 @@ html.comic-open { overflow: hidden; }
 .turn-btn { position: absolute; z-index: 21; right: 0; bottom: 0; width: 44px; height: 44px; border: 0; background: none; font-size: 22px; opacity: 0; pointer-events: none; }
 .turn-btn:focus-visible { opacity: 1; }
 .comic-x { position: absolute; z-index: 30; top: -12px; right: -12px; width: 34px; height: 34px; border-radius: 999px; border: 2px solid var(--ink); background: var(--white); font-weight: 800; cursor: pointer; box-shadow: 2px 2px 0 var(--ink); }
+/* mute / unmute, next to the close button */
+.comic-snd { position: absolute; z-index: 30; top: -12px; right: 30px; width: 34px; height: 34px; border-radius: 999px; border: 2px solid var(--ink); background: var(--white); color: var(--ink); display: grid; place-items: center; padding: 0; cursor: pointer; box-shadow: 2px 2px 0 var(--ink); }
+.comic-snd.off { background: var(--blush); color: var(--rose-deep); }
 .pg-foot { display: flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 6px; padding-right: 26px; }
 .page-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .page-btns[hidden], .turn-hint[hidden] { display: none; }
