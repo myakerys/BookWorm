@@ -657,6 +657,13 @@ details.acc p { margin: 10px 0 0; color: var(--ink-soft); font-size: 15px; }
 .pickcard { position: relative; text-align: center; padding: 22px 16px 18px; border-radius: 16px; background: var(--blush); border: 2px solid var(--ink); }
 .pickcard::after { content: ""; position: absolute; inset: 7px; border: 2px dashed rgba(191,143,124,.7); border-radius: 11px; pointer-events: none; }
 .pickcard img { width: 64px; margin: 0 auto 4px; }
+.pickcard { padding-top: 34px; }
+.pc-bow { position: absolute; top: -22px; left: -12px; width: 82px; height: 74px; transform: rotate(-16deg); z-index: 2; pointer-events: none; }
+/* ticket tear line with a half-circle notch bitten out of each side */
+.pc-tear { position: relative; z-index: 1; margin: 18px -16px 0; border-top: 2px dashed rgba(180,80,106,.55); }
+.pc-tear::before, .pc-tear::after { content: ""; position: absolute; top: -15px; width: 26px; height: 26px; border-radius: 50%; background: var(--paper); border: 2px solid var(--ink); }
+.pc-tear::before { left: -15px; clip-path: inset(-2px -2px -2px calc(50% - 2px)); }
+.pc-tear::after { right: -15px; clip-path: inset(-2px calc(50% - 2px) -2px -2px); }
 .pc-k { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
 .pc-code { font-size: clamp(48px, 15vw, 72px); font-weight: 800; letter-spacing: -.01em; line-height: 1.05; margin: 4px 0 6px; font-variant-numeric: tabular-nums; }
 .pc-name { font-size: 24px; font-weight: 800; }
@@ -806,9 +813,9 @@ details.acc p { margin: 10px 0 0; color: var(--ink-soft); font-size: 15px; }
 .gtab:hover .gt-ico { transform: rotate(-10deg) scale(1.1); }
 .gt-ico.rosette { transform-origin: 50% 40%; animation: rosette 4s ease-in-out infinite; }
 @keyframes rosette { 0%, 82%, 100% { transform: rotate(0); } 88% { transform: rotate(-12deg); } 94% { transform: rotate(9deg); } }
-.gt-ico .spark { transform-box: fill-box; transform-origin: center; animation: twinkle 2.4s ease-in-out infinite; }
+.gt-ico .spark, .cta-ladder .spark { transform-box: fill-box; transform-origin: center; animation: twinkle 2.4s ease-in-out infinite; }
 @keyframes twinkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(.55) rotate(45deg); } }
-@media (prefers-reduced-motion: reduce) { .gt-ico.rosette, .gt-ico .spark { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gt-ico.rosette, .gt-ico .spark, .cta-ladder .spark { animation: none; } }
 /* ---------- the Mean Green story: chapters, comic, hide and seek ---------- */
 .chapters { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: -6px 0 20px; }
 .chap { display: grid; min-width: 128px; padding: 6px 14px; border: 2px dashed var(--ink); border-radius: 12px; background: var(--paper); color: var(--ink); text-decoration: none; text-align: center; line-height: 1.2; }

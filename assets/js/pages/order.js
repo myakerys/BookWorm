@@ -1,12 +1,12 @@
-import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612062155';
-import { orderText } from '../pricing.js?v=202612062155';
-import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD } from '../ui.js?v=202612062155';
-import { SEED } from '../seed.js?v=202612062155';
-import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612062155';
-import { celebrate } from '../celebrate.js?v=202612062155';
-import { inviteLink, track } from '../visit.js?v=202612062155';
+import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612062217';
+import { orderText } from '../pricing.js?v=202612062217';
+import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD } from '../ui.js?v=202612062217';
+import { SEED } from '../seed.js?v=202612062217';
+import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612062217';
+import { celebrate } from '../celebrate.js?v=202612062217';
+import { inviteLink, track } from '../visit.js?v=202612062217';
 
-// The Bookworm board card: a yellow ladder like the ones on the board, out of its hole, with the pink worm peeking over the top.
+// The Bookworm board card: a yellow ladder like the ones on the board, out of its hole, with a gold sparkle at the top (the prize).
 const LADDER = (() => {
   const rungs = (dy = 0) => [22, 32, 42, 52, 62].map(y => `<line x1="20" y1="${y + dy}" x2="34" y2="${y + dy}"/>`).join('');
   const rails = '<line x1="20" y1="13" x2="20" y2="73"/><line x1="34" y1="13" x2="34" y2="73"/>';
@@ -17,9 +17,23 @@ const LADDER = (() => {
       <g stroke="#2f6e73" stroke-width="3.6">${rungs(1.6)}</g>
       <g stroke="#d8c441" stroke-width="4.2">${rungs()}${rails}</g>
     </g>
-    <image href="assets/img/game/pink-head.webp" x="28" y="-6" width="28" height="28"/>
+    <path class="spark" d="M43 -4.5l1.9 4.6 4.6 1.9-4.6 1.9-1.9 4.6-1.9-4.6-4.6-1.9 4.6-1.9z" fill="#f2d64b" stroke="#4a1d24" stroke-width="1.3" stroke-linejoin="round"/>
+    <circle cx="52" cy="10" r="1.6" fill="#f2d64b"/><circle cx="33" cy="1" r="1.2" fill="#f2d64b"/>
   </svg>`;
 })();
+// The pick-up card's corner: a drawn ribbon bow in the shop's colours (rose loops, deep-rose knot, notched tails).
+const BOW = `<svg class="pc-bow" viewBox="0 0 80 72" aria-hidden="true">
+    <g stroke="#4a1d24" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M36 36 21 62l6-1.5 1.5 6.5L43 40z" fill="#e3a3ae"/>
+      <path d="M44 36l15 26-6-1.5-1.5 6.5L37 40z" fill="#e3a3ae"/>
+      <path d="M38 30C27 10 5 11 6 28c1 14 22 13 32 6z" fill="#e3a3ae"/>
+      <path d="M42 30C53 10 75 11 74 28c-1 14-22 13-32 6z" fill="#e3a3ae"/>
+      <path d="M35 31c-7-6-16-9-21-5M45 31c7-6 16-9 21-5" fill="none" stroke="#b4506a" stroke-width="2"/>
+      <path d="M12 22c2-3 5-4 8-3.5M60 18.5c3-.5 6 .5 8 3.5" fill="none" stroke="#fffdf9" stroke-width="2.2"/>
+      <rect x="33.5" y="24.5" width="13" height="15" rx="4.5" fill="#b4506a"/>
+    </g>
+  </svg>`;
+const TICKET = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h15A1.5 1.5 0 0 1 21 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5V14a2 2 0 0 0 0-4z"/><path d="M15 6.5v11" stroke-dasharray="2 2.2"/></svg>';
 
 renderChrome('track', SEED.settings);
 const page = $('#page');
@@ -128,7 +142,7 @@ async function load() {
       <h2>Collect</h2>
       <p style="margin:0">${o.fulfillment === 'delivery' ? 'Delivery to:<br>' + lines2br(o.address) : esc(s.pickup_label) + (s.pickup_detail ? ' · ' + esc(s.pickup_detail) : '')}</p>
       <p class="small muted" style="margin:8px 0 0">For ${esc(o.customer_name)} · ${esc(o.contact)}</p>
-      ${['completed', 'cancelled'].includes(o.status) ? '' : `<button class="btn block" type="button" id="showcard" style="margin-top:14px">🎟️ ${o.fulfillment === 'delivery' ? 'Show this when we meet' : 'Show this at pick-up'}</button>`}
+      ${['completed', 'cancelled'].includes(o.status) ? '' : `<button class="btn block" type="button" id="showcard" style="margin-top:14px">${TICKET} ${o.fulfillment === 'delivery' ? 'Show this when we meet' : 'Show this at pick-up'}</button>`}
     </section>
 
     <div style="display:flex;gap:12px;flex-wrap:wrap;padding-bottom:64px">
@@ -191,11 +205,12 @@ async function load() {
     const items = o.items.map(it => `${it.qty} × ${esc(it.name)}${it.kind === 'bundle' ? ' bundle' : ''}`).join('<br>');
     sheet(o.fulfillment === 'delivery' ? 'Show this when we meet' : 'Show this at pick-up', `
       <div class="pickcard">
-        <img src="${IDEA_HEAD}" alt="">
+        ${BOW}
         <p class="pc-k">Your order code</p>
         <div class="pc-code">${esc(o.code)}</div>
         <div class="pc-name">${esc(o.customer_name)}</div>
         ${payNote}
+        <div class="pc-tear" aria-hidden="true"></div>
         <p class="pc-items">${items}</p>
         <p class="pc-where">${o.fulfillment === 'delivery' ? lines2br(o.address) : esc(s.pickup_label) + (s.pickup_detail ? '<br>' + esc(s.pickup_detail) : '')}</p>
         <p class="small muted" style="margin:10px 0 0">Show this screen to us when you collect your order.</p>
