@@ -8,6 +8,11 @@ export function setSound(v) {
   try { localStorage.setItem('bw_sound', on ? 'on' : 'off'); } catch { /* ignore */ }
   window.dispatchEvent(new CustomEvent('sound:change'));
 }
+// The speaker on every sound button (game board, homepage dice, comic): waves when on, a little cross when muted.
+export const speakerIcon = (isOn, size = 18) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/>${isOn
+    ? '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'
+    : '<path d="m16 9.5 5 5M21 9.5l-5 5"/>'}</svg>`;
 addEventListener('storage', e => { if (e.key === 'bw_sound') { on = e.newValue !== 'off'; window.dispatchEvent(new CustomEvent('sound:change')); } });
 
 // Call this inside a tap/click: browsers only allow sound to start after the visitor touches the page.

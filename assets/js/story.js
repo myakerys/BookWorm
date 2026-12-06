@@ -6,8 +6,8 @@
 // Chapter 2: coming soon. The hide-and-seek game built for it is parked in parked/hide-and-seek/
 //   (not uploaded); its README says how to bring it back.
 // Everything is saved on this device only (localStorage bw_story), never on the server.
-import { SFX, audio, loadClip, soundOn, setSound } from './sfx.js?v=202612062101';
-import { flipBook } from './flip.js?v=202612062101';
+import { SFX, audio, loadClip, soundOn, setSound, speakerIcon } from './sfx.js?v=202612062134';
+import { flipBook } from './flip.js?v=202612062134';
 
 const KEY = 'bw_story';
 // The comic shows the worms peeking in. The pink worm is half body, like on the homepage: head and neck, the neck running
@@ -46,10 +46,7 @@ export function chaptersNav(active) {
 
 /* ---------- the comic ---------- */
 // speaker icon for the comic's mute button: sound waves when on, a cross when muted
-const SND_ICON = on => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/>${on
-    ? '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'
-    : '<path d="m16 9.5 5 5M21 9.5l-5 5"/>'}</svg>`;
+const SND_ICON = speakerIcon;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // Seven panels, the last one a full-width finale. Scenery inside them: the hill top is .hill (the board's grass) and the heads peek up from behind it;
 // skies, sunburst rays, zoom lines and starbursts are CSS backgrounds; .sfx is the big sound-effect lettering.

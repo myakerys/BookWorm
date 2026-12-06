@@ -2,12 +2,12 @@
 // Prize board (game.html?c=…&t=…): one roll per bookmark ordered; the server rolls the dice and keeps
 //   the board (see supabase/game.sql). Reaching 30 wins a free-bookmark code.
 // Play for fun (game.html, or &mode=fun): anyone can play, unlimited rolls in the browser, no prizes.
-import { api, friendlyError, loadCatalog } from '../api.js?v=202612062101';
-import { $, esc, renderChrome, params, WORM, setGameRolls, myGameLink, toast } from '../ui.js?v=202612062101';
-import { lang } from '../i18n.js?v=202612062101';
-import { SFX, audio, soundOn, setSound } from '../sfx.js?v=202612062101';
-import { story, showComic, chaptersNav } from '../story.js?v=202612062101';
-import { SEED } from '../seed.js?v=202612062101';
+import { api, friendlyError, loadCatalog } from '../api.js?v=202612062134';
+import { $, esc, renderChrome, params, WORM, setGameRolls, myGameLink, toast } from '../ui.js?v=202612062134';
+import { lang } from '../i18n.js?v=202612062134';
+import { SFX, audio, soundOn, setSound, speakerIcon } from '../sfx.js?v=202612062134';
+import { story, showComic, chaptersNav } from '../story.js?v=202612062134';
+import { SEED } from '../seed.js?v=202612062134';
 
 renderChrome('track', SEED.settings);
 loadCatalog().then(c => renderChrome('track', c.settings)).catch(() => {});
@@ -220,6 +220,25 @@ function drawHill(el) {
 }
 
 /* ---------- page ---------- */
+// Tab icons, drawn in the shop's colours: a prize rosette (gold, with rose ribbons and a star) and a tilted die with a sparkle.
+const ROSETTE = (() => {
+  const pts = Array.from({ length: 24 }, (_, i) => {
+    const a = (i / 24) * Math.PI * 2, r = i % 2 ? 7.6 : 9.2;
+    return `${(13 + r * Math.sin(a)).toFixed(2)},${(10.5 - r * Math.cos(a)).toFixed(2)}`;
+  }).join(' ');
+  const star = Array.from({ length: 10 }, (_, i) => {
+    const a = (i / 10) * Math.PI * 2, r = i % 2 ? 1.7 : 4;
+    return `${(13 + r * Math.sin(a)).toFixed(2)},${(10.7 - r * Math.cos(a)).toFixed(2)}`;
+  }).join(' ');
+  return `<svg class="gt-ico rosette" viewBox="0 0 26 27" aria-hidden="true" stroke="#4a1d24" stroke-width="1.6" stroke-linejoin="round">
+    <path d="M8.6 15.5 6 25.5l3.4-1.6 2 3 1.6-9.4z" fill="#b4506a"/><path d="M17.4 15.5 20 25.5l-3.4-1.6-2 3-1.6-9.4z" fill="#e3a3ae"/>
+    <polygon points="${pts}" fill="#f2d64b" stroke-width="1.1"/><circle cx="13" cy="10.5" r="5.6" fill="#fffaf0"/>
+    <polygon points="${star}" fill="#b4506a" stroke-width="1.1"/></svg>`;
+})();
+const FUN_DIE = `<svg class="gt-ico fun-die" viewBox="0 0 26 26" aria-hidden="true" stroke="#4a1d24" stroke-width="1.6" stroke-linejoin="round">
+    <g transform="rotate(-12 12 14)"><rect x="4" y="6" width="16" height="16" rx="4" fill="#fffaf0"/>
+    <g fill="#b4506a" stroke="none"><circle cx="8.6" cy="10.6" r="1.7"/><circle cx="12" cy="14" r="1.7"/><circle cx="15.4" cy="17.4" r="1.7"/></g></g>
+    <path class="spark" d="M21.5 1.2l1.1 2.7 2.7 1.1-2.7 1.1-1.1 2.7-1.1-2.7-2.7-1.1 2.7-1.1z" fill="#f3e27a" stroke-width="1.1"/></svg>`;
 page.innerHTML = `
   <div class="clouds" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i class="cloud c${i}">${CLOUD}</i>`).join('')}</div>
   <div class="page-head" style="padding-bottom:10px">
@@ -230,8 +249,8 @@ page.innerHTML = `
       : 'Play for fun: no prizes, roll as much as you like.'}</p>
   </div>
   <nav class="game-tabs" aria-label="Game mode">
-    <a class="gtab${mode === 'prize' ? ' on' : ''}" id="tab-prize" href="${prizeHref || '#want-prize'}"${mode === 'prize' ? ' aria-current="page"' : ''}><span aria-hidden="true">🎁</span><span>Prize board</span></a>
-    <a class="gtab${mode === 'fun' ? ' on' : ''}" href="${funHref}"${mode === 'fun' ? ' aria-current="page"' : ''}><span aria-hidden="true">🎲</span><span>Play for fun</span></a>
+    <a class="gtab${mode === 'prize' ? ' on' : ''}" id="tab-prize" href="${prizeHref || '#want-prize'}"${mode === 'prize' ? ' aria-current="page"' : ''}>${ROSETTE}<span>Prize board</span></a>
+    <a class="gtab${mode === 'fun' ? ' on' : ''}" href="${funHref}"${mode === 'fun' ? ' aria-current="page"' : ''}>${FUN_DIE}<span>Play for fun</span></a>
   </nav>
   ${mode === 'fun' ? chaptersNav(1) : ''}
   <div class="game">
@@ -335,7 +354,7 @@ document.addEventListener('click', e => {
 addEventListener('storage', e => { if (e.key === 'bw_lang') setTimeout(resay); });
 const soundLabel = () => {
   // English here; the language layer translates it (also when the language is switched later)
-  soundBtn.innerHTML = `${soundOn() ? '🔊' : '🔇'}<span class="sr">${soundOn() ? 'Turn sound off' : 'Turn sound on'}</span>`;
+  soundBtn.innerHTML = `${speakerIcon(soundOn(), 20)}<span class="sr">${soundOn() ? 'Turn sound off' : 'Turn sound on'}</span>`;
   soundBtn.setAttribute('aria-pressed', String(soundOn()));
 };
 soundBtn.addEventListener('click', () => { setSound(!soundOn()); soundLabel(); if (soundOn()) SFX.pop(); });

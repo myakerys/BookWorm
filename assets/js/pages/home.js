@@ -1,10 +1,10 @@
-import { loadCatalog } from '../api.js?v=202612062101';
-import { addSingle } from '../cart.js?v=202612062101';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612062101';
-import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, lines2br, rollNote } from '../ui.js?v=202612062101';
-import { SEED } from '../seed.js?v=202612062101';
-import { lang } from '../i18n.js?v=202612062101';
-import { SFX, audio, soundOn, setSound } from '../sfx.js?v=202612062101';
+import { loadCatalog } from '../api.js?v=202612062134';
+import { addSingle } from '../cart.js?v=202612062134';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612062134';
+import { $, esc, rp, renderChrome, productCard, bundleCard, lightbox, toast, thumbOf, lines2br, rollNote } from '../ui.js?v=202612062134';
+import { SEED } from '../seed.js?v=202612062134';
+import { lang } from '../i18n.js?v=202612062134';
+import { SFX, audio, soundOn, setSound, speakerIcon } from '../sfx.js?v=202612062134';
 
 /* ---------- what's new: a thin strip under the pre-order bar ----------
    Tells visitors who came before something changed (they may have played the game before the comic existed).
@@ -145,7 +145,7 @@ function arcade() {
   // sound on/off, shared with the game page (English here; the language layer translates the hidden label)
   const soundBtn = $('#arc-sound');
   const soundLabel = () => {
-    soundBtn.innerHTML = `${soundOn() ? '🔊' : '🔇'}<span class="sr">${soundOn() ? 'Turn sound off' : 'Turn sound on'}</span>`;
+    soundBtn.innerHTML = `${speakerIcon(soundOn(), 20)}<span class="sr">${soundOn() ? 'Turn sound off' : 'Turn sound on'}</span>`;
     soundBtn.setAttribute('aria-pressed', String(soundOn()));
   };
   soundLabel();
