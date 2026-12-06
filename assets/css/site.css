@@ -658,6 +658,12 @@ details.acc p { margin: 10px 0 0; color: var(--ink-soft); font-size: 15px; }
 .pickcard::after { content: ""; position: absolute; inset: 7px; border: 2px dashed rgba(191,143,124,.7); border-radius: 11px; pointer-events: none; }
 .pickcard img { width: 64px; margin: 0 auto 4px; }
 .pickcard { padding-top: 34px; }
+/* tag in the top-right corner = what they bought, in the shop's colours */
+.pc-tag { position: absolute; top: -14px; right: 18px; z-index: 2; padding: 4px 12px; border-radius: 99px; border: 2px solid var(--ink); font-size: 14px; font-weight: 800; line-height: 1.2; color: #fff; background: var(--rose-deep); }
+.pc-tag.tg-clip, .pc-tag.tg-bundle, .pc-tag.tg-mix { color: var(--ink); }
+.pc-tag.tg-clip { background: var(--sage); }
+.pc-tag.tg-bundle { background: #f3e27a; }
+.pc-tag.tg-mix { background: #d8b89c; }
 .pc-bow { position: absolute; top: -22px; left: -12px; width: 82px; height: 74px; transform: rotate(-16deg); z-index: 2; pointer-events: none; }
 /* ticket tear line with a half-circle notch bitten out of each side */
 .pc-tear { position: relative; z-index: 1; margin: 18px -16px 0; border-top: 2px dashed rgba(180,80,106,.55); }
@@ -670,8 +676,13 @@ details.acc p { margin: 10px 0 0; color: var(--ink-soft); font-size: 15px; }
 .pc-pay { display: inline-block; margin-top: 10px; padding: 5px 14px; border-radius: 99px; font-weight: 800; background: var(--cream); border: 2px solid var(--ink); }
 .pc-pay.ok { background: #dfe9cf; color: var(--ok); border-color: var(--ok); }
 .pc-pay.due { background: #fff4d6; color: var(--warn); border-color: var(--warn); }
-.pc-items { margin: 14px 0 0; font-weight: 600; line-height: 1.5; }
-.pc-where { margin: 10px 0 0; font-size: 14px; color: var(--ink-soft); }
+.pc-items { margin: 14px 0 0; line-height: 1.4; }
+.pc-it { font-weight: 700; }
+.pc-it + .pc-it { margin-top: 6px; }
+.pc-set { font-size: 14px; font-weight: 600; color: #643840; }
+/* bottom lines: softer than the items, but still easy to read on the pink */
+.pc-where { margin: 10px 0 0; font-size: 14px; font-weight: 600; color: #643840; }
+.pc-foot { margin: 10px 0 0; font-size: 13px; font-weight: 500; color: #643840; }
 /* the one big button at the top of the order page: it opens the pick-up ticket (code + details) */
 .pickup-btn { display: flex; width: 100%; max-width: 380px; margin: 20px auto 0; justify-content: center; font-size: 19px; padding-top: 16px; padding-bottom: 16px; }
 .pickup-btn svg { width: 24px; height: 24px; }

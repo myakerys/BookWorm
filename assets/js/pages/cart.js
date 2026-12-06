@@ -1,9 +1,9 @@
-import { loadCatalog } from '../api.js?v=202612062229';
-import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, pickedLines, setPicked } from '../cart.js?v=202612062229';
-import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612062229';
-import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, IDEA_HEAD, paintCountdown, icon } from '../ui.js?v=202612062229';
-import { SEED } from '../seed.js?v=202612062229';
-import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612062229';
+import { loadCatalog } from '../api.js?v=202612062304';
+import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, pickedLines, setPicked } from '../cart.js?v=202612062304';
+import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612062304';
+import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, IDEA_HEAD, paintCountdown, icon } from '../ui.js?v=202612062304';
+import { SEED } from '../seed.js?v=202612062304';
+import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612062304';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -63,7 +63,7 @@ function draw() {
           <span>Follow</span> <a href="https://instagram.com/${esc(cat.settings.instagram || 'bookwormera_')}" target="_blank" rel="noopener">@${esc(cat.settings.instagram || 'bookwormera_')}</a> <span>for the next drop.</span></p>`}
         ${some && picked.length ? '<p class="small" style="margin:14px 0 0">Only the ticked items are ordered. The rest stay in your cart for later.</p>' : ''}
         <a class="btn block" style="margin-top:18px" href="checkout.html" ${picked.length && P.ok && cat.settings.store_open ? '' : 'aria-disabled="true" onclick="return false"'}>Checkout</a>
-        <p class="small muted" style="margin:12px 0 0;text-align:center">Pay by QRIS/transfer or cash on pick-up.</p>
+        <p class="small muted" style="margin:12px 0 0;text-align:center">Pay by QRIS or transfer.</p>
         <p class="cd-line" data-countdown hidden></p>
       </aside>
     </div>`;

@@ -1,10 +1,10 @@
-import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612062229';
-import { orderText } from '../pricing.js?v=202612062229';
-import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD } from '../ui.js?v=202612062229';
-import { SEED } from '../seed.js?v=202612062229';
-import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612062229';
-import { celebrate } from '../celebrate.js?v=202612062229';
-import { inviteLink, track } from '../visit.js?v=202612062229';
+import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612062304';
+import { orderText } from '../pricing.js?v=202612062304';
+import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD } from '../ui.js?v=202612062304';
+import { SEED } from '../seed.js?v=202612062304';
+import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612062304';
+import { celebrate } from '../celebrate.js?v=202612062304';
+import { inviteLink, track } from '../visit.js?v=202612062304';
 
 // The Bookworm board card: a yellow ladder like the ones on the board, out of its hole, with a gold sparkle at the top (the prize).
 const LADDER = (() => {
@@ -40,7 +40,8 @@ async function ticketPng(card) {
   const text = sel => (card.querySelector(sel)?.innerText || '').trim();
   const pay = card.querySelector('.pc-pay');
   const tone = pay?.classList.contains('ok') ? ['#dfe9cf', '#4f6b3a'] : pay?.classList.contains('due') ? ['#fff4d6', '#9a5b12'] : ['#f3eadb', '#4a1d24'];
-  const F = '"Bricolage Grotesque", system-ui, sans-serif', INK = '#4a1d24', SOFT = '#7b5157', PAPER = '#fbf6ef';
+  const F = '"Bricolage Grotesque", system-ui, sans-serif', INK = '#4a1d24', PAPER = '#fbf6ef';
+  const CARD = getComputedStyle(card).backgroundColor, SOFT = getComputedStyle(card.querySelector('.pc-k')).color;   // the ticket's colour (pink, green, yellow or brown)
   await Promise.all(['800 56px', '700 13px', '600 16px', '400 14px'].map(w => document.fonts.load(`${w} ${F}`).catch(() => {})));
   const bow = await new Promise(res => {
     const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null);
@@ -64,7 +65,7 @@ async function ticketPng(card) {
   const run = (draw, cardH) => {
     if (draw) {
       g.fillStyle = PAPER; g.fillRect(0, 0, W, c.height / S);
-      rr(X, TOP, CW, cardH, 16); g.fillStyle = '#f5ddd7'; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke();
+      rr(X, TOP, CW, cardH, 16); g.fillStyle = CARD; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke();
       rr(X + 7, TOP + 7, CW - 14, cardH - 14, 11); g.setLineDash([6, 4]); g.strokeStyle = 'rgba(191,143,124,.7)'; g.stroke(); g.setLineDash([]);
     }
     let y = TOP + 26;
@@ -95,13 +96,24 @@ async function ticketPng(card) {
         g.beginPath(); g.arc(cx, y, 13, a, a + Math.PI); g.strokeStyle = INK; g.lineWidth = 2; g.stroke();
       }
     }
-    put(text('.pc-items'), `600 16px ${F}`, INK, 24, 8);
-    put(text('.pc-where'), `400 14px ${F}`, SOFT, 20, 8);
-    put(text('.pc-foot'), `400 13px ${F}`, SOFT, 18, 8);
+    const MID = getComputedStyle(card.querySelector('.pc-where')).color;
+    [...card.querySelectorAll('.pc-items > div')].forEach((d, i) => d.classList.contains('pc-set')
+      ? put(d.innerText.trim(), `600 14px ${F}`, MID, 20)
+      : put(d.innerText.trim(), `700 16px ${F}`, INK, 23, i ? 6 : 8));
+    put(text('.pc-where'), `600 14px ${F}`, MID, 20, 8);
+    put(text('.pc-foot'), `500 13px ${F}`, MID, 18, 8);
     y += 20;
     const h = y - TOP;
     if (draw) {
       g.font = `800 20px ${F}`; g.fillStyle = '#b4506a'; g.fillText('bookworm', W / 2, y + 34);
+      const tag = card.querySelector('.pc-tag');
+      if (tag) {   // the "what they bought" tag, sitting straight on the top-right edge, like on screen
+        const t = tag.innerText.trim(), ts = getComputedStyle(tag); g.font = `800 14px ${F}`;
+        const tw = g.measureText(t).width + 28, th = 25;
+        g.save(); g.translate(X + CW - 18 - tw / 2, TOP - 14 + th / 2);
+        rr(-tw / 2, -th / 2, tw, th, th / 2); g.fillStyle = ts.backgroundColor; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke();
+        g.fillStyle = ts.color; g.fillText(t, 0, 5); g.restore();
+      }
       if (bow) { g.save(); g.translate(X - 12 + 41, TOP - 22 + 37); g.rotate(-16 * Math.PI / 180); g.drawImage(bow, -41, -37, 82, 74); g.restore(); }
     }
     return h;
@@ -281,21 +293,32 @@ async function load() {
 
   // A big, bright card to hold up at pick-up: we find the name on the Pick-up list straight away.
   $('#showcard')?.addEventListener('click', () => {
-    const payNote = o.payment_status === 'paid' ? '<span class="pc-pay ok">Paid ✓</span>'
-      : o.payment_status === 'proof_submitted' ? '<span class="pc-pay">Waiting for payment check</span>'
-      : `<span class="pc-pay due"><span>Unpaid: bring the exact amount</span> · ${rp(o.total)}</span>`;
-    const items = o.items.map(it => `${it.qty} × ${esc(it.name)}${it.kind === 'bundle' ? ' bundle' : ''}`).join('<br>');
+    // No payment status on the ticket: a saved picture would go out of date. The Pick-up list in Admin has the live one.
+    // Only older cash orders get a line, since "pay at pick-up" never changes.
+    const payNote = o.payment_method === 'cod' && o.payment_status !== 'paid'
+      ? `<span class="pc-pay due"><span>${o.fulfillment === 'delivery' ? 'Pay when we meet' : 'Pay at pick-up'}</span> · ${rp(o.total)}</span>` : '';
+    // Every item, and for bundles what's inside each one (with the custom note), so we can grab the right bookmarks fast.
+    const short = t => { t = String(t || '').trim(); return t.length > 40 ? t.slice(0, 39) + '…' : t; };
+    const pick = p => esc(p.design) + (p.note ? ` (“${esc(short(p.note))}”)` : '');
+    const items = o.items.map(it => it.kind === 'bundle'
+      ? `<div class="pc-it">${it.qty} × ${esc(it.name)} bundle</div>` + it.sets.map((set, i) => `<div class="pc-set">${it.sets.length > 1 ? `${i + 1}) ` : ''}${set.map(pick).join(' + ')}</div>`).join('')
+      : `<div class="pc-it">${it.qty} × ${esc(it.name)}</div>${it.note ? `<div class="pc-set">“${esc(short(it.note))}”</div>` : ''}`).join('');
+    // A tag in the corner says at a glance what they bought, in the shop's colours: magnetic pink, clip-on green, bundle yellow, or a mix.
+    const kinds = new Set(o.items.map(it => it.kind === 'bundle' ? 'bundle' : it.category));
+    const tone = kinds.size > 1 ? 'mix' : [...kinds][0] || 'mag';
+    const tagName = tone === 'mix' ? 'Mix' : tone === 'bundle' ? 'Bundle' : o.items[0]?.category_name || 'Magnetic';
     sheet(o.fulfillment === 'delivery' ? 'Show this when we meet' : 'Show this at pick-up', `
       <div class="pickcard">
         ${BOW}
+        <span class="pc-tag tg-${esc(tone)}">${esc(tagName)}</span>
         <p class="pc-k">Your order code</p>
         <div class="pc-code">${esc(o.code)}</div>
         <div class="pc-name">${esc(o.customer_name)}</div>
         ${payNote}
         <div class="pc-tear" aria-hidden="true"></div>
-        <p class="pc-items">${items}</p>
+        <div class="pc-items">${items}</div>
         <p class="pc-where">${o.fulfillment === 'delivery' ? lines2br(o.address) : esc(s.pickup_label) + (s.pickup_detail ? '<br>' + esc(s.pickup_detail) : '')}</p>
-        <p class="small muted pc-foot" style="margin:10px 0 0">Show this screen to us when you collect your order.</p>
+        <p class="pc-foot">Show this screen to us when you collect your order.</p>
       </div>
       <button class="btn block" type="button" id="dl-ticket" style="margin-top:16px">${DL} Download ticket</button>`, (body, close) => {
       body.closest('.sheet').classList.add('pop');   // pops up in the middle, not from the bottom

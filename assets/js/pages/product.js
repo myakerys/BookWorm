@@ -1,11 +1,11 @@
-import { loadCatalog, myOrders } from '../api.js?v=202612062229';
-import { lang } from '../i18n.js?v=202612062229';
-import { addSingle, singleQty } from '../cart.js?v=202612062229';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612062229';
+import { loadCatalog, myOrders } from '../api.js?v=202612062304';
+import { lang } from '../i18n.js?v=202612062304';
+import { addSingle, singleQty } from '../cart.js?v=202612062304';
+import { indexCatalog, bundleRegular } from '../pricing.js?v=202612062304';
 import { $, $$, esc, rp, renderChrome, productCard, lightbox, toast, thumbOf, params, fatal, lines2br, numLabel,
-  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, SIZE, rollNote } from '../ui.js?v=202612062229';
-import { SEED } from '../seed.js?v=202612062229';
-import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612062229';
+  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, SIZE, rollNote } from '../ui.js?v=202612062304';
+import { SEED } from '../seed.js?v=202612062304';
+import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612062304';
 
 renderChrome('shop', SEED.settings);
 const page = $('#page');
@@ -119,7 +119,7 @@ page.innerHTML = `
         <div class="accs">
           <details class="acc" open><summary>How it works</summary>${perksHtml}</details>
           <details class="acc"><summary>Pre-order &amp; pick-up</summary><p>${esc(s.announcement || '')}<br>${esc(s.pickup_label)}${s.pickup_detail ? ' · ' + esc(s.pickup_detail) : ''}${s.delivery_enabled ? `<br>${esc(s.delivery_label)}` : ''}</p></details>
-          <details class="acc"><summary>Payment</summary><p>Pay by QRIS or bank transfer and upload your proof.<br>Or pay cash when you collect.</p></details>
+          <details class="acc"><summary>Payment</summary><p>Pay by QRIS or bank transfer and upload your proof.</p></details>
         </div>
       </div>
     </div>
