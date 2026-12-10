@@ -1,11 +1,11 @@
 // Shared UI: header/footer, formatting, cards, toast, zoom lightbox, design picker.
-import { MODE, loadCatalog, api, myOrders, lastSettings } from './api.js?v=202612101731';
-import { SEED } from './seed.js?v=202612101731';
-import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612101731';
-import { startI18n, lang } from './i18n.js?v=202612101731';
-import { track, rememberRef } from './visit.js?v=202612101731';
-import { startLurker } from './lurker.js?v=202612101731';
-import { LEVELS, LEVEL_NAME } from './pricing.js?v=202612101731';
+import { MODE, loadCatalog, api, myOrders, lastSettings } from './api.js?v=202612101830';
+import { SEED } from './seed.js?v=202612101830';
+import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612101830';
+import { startI18n, lang } from './i18n.js?v=202612101830';
+import { track, rememberRef } from './visit.js?v=202612101830';
+import { startLurker } from './lurker.js?v=202612101830';
+import { LEVELS, LEVEL_NAME } from './pricing.js?v=202612101830';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -233,7 +233,7 @@ export function paintCountdown() {
     el.setAttribute('data-noi18n', '');   // written in the right language here, every second
     if (left <= 0) {
       const banner = el.closest('#announce');
-      if (shopClosed && banner) { el.textContent = id ? 'Pre-order sudah tutup' : 'Pre-order closed'; el.classList.add('soon', 'over'); el.hidden = false; }
+      if (shopClosed && banner) { el.textContent = id ? 'Pre-order udah tutup' : 'Pre-order closed'; el.classList.add('soon', 'over'); el.hidden = false; }
       else el.hidden = true;
       continue;
     }

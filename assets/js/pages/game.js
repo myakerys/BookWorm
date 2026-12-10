@@ -2,12 +2,12 @@
 // Prize board (game.html?c=…&t=…): one roll per bookmark ordered; the server rolls the dice and keeps
 //   the board (see supabase/game.sql). Reaching 30 wins a free-bookmark code.
 // Play for fun (game.html, or &mode=fun): anyone can play, unlimited rolls in the browser, no prizes.
-import { api, friendlyError, loadCatalog } from '../api.js?v=202612101731';
-import { $, esc, renderChrome, params, WORM, setGameRolls, myGameLink, toast } from '../ui.js?v=202612101731';
-import { lang } from '../i18n.js?v=202612101731';
-import { SFX, audio, soundOn, setSound, speakerIcon } from '../sfx.js?v=202612101731';
-import { story, showComic, chaptersNav } from '../story.js?v=202612101731';
-import { SEED } from '../seed.js?v=202612101731';
+import { api, friendlyError, loadCatalog } from '../api.js?v=202612101830';
+import { $, esc, renderChrome, params, WORM, setGameRolls, myGameLink, toast } from '../ui.js?v=202612101830';
+import { lang } from '../i18n.js?v=202612101830';
+import { SFX, audio, soundOn, setSound, speakerIcon } from '../sfx.js?v=202612101830';
+import { story, showComic, chaptersNav } from '../story.js?v=202612101830';
+import { SEED } from '../seed.js?v=202612101830';
 
 renderChrome('track', SEED.settings);
 loadCatalog().then(c => renderChrome('track', c.settings)).catch(() => {});
@@ -70,7 +70,7 @@ const rollDice = mode === 'prize' ? () => api.rollDice(code, token) : async () =
 // The green worm's name. To rename him, change it here and in the "How to play" line in i18n.js.
 const BADDIE = 'Mean Green';
 const LINES = {
-  start: { en: [`Tap the button to throw the dice. Watch out for ${BADDIE}!`], id: [`Tekan tombolnya untuk lempar dadu. Awas ${BADDIE}!`] },
+  start: { en: [`Tap the button to throw the dice. Watch out for ${BADDIE}!`], id: [`Pencet tombolnya buat lempar dadu. Awas ${BADDIE}!`] },
   where: { en: [`${BADDIE} is lurking on square {w}.`], id: [`${BADDIE} mengintai di kotak {w}.`] },
   whereMany: { en: [`{n} ${BADDIE}s are lurking on squares {w}.`], id: [`{n} ${BADDIE} mengintai di kotak {w}.`] },
   lurkMany: {
@@ -80,7 +80,7 @@ const LINES = {
   lurk: {
     en: [`${BADDIE} slithers over to square {w}…`, `${BADDIE} is sneaking after you. Now he’s on square {w}!`,
       `Psst… ${BADDIE} just moved to square {w}.`, `${BADDIE} wiggles to square {w}. Don’t land there!`],
-    id: [`${BADDIE} merayap ke kotak {w}…`, `${BADDIE} diam-diam mengikutimu. Sekarang dia di kotak {w}!`,
+    id: [`${BADDIE} merayap ke kotak {w}…`, `${BADDIE} diam-diam ngikutin kamu. Sekarang dia di kotak {w}!`,
       `Psst… ${BADDIE} baru pindah ke kotak {w}.`, `${BADDIE} menggeliat ke kotak {w}. Jangan mendarat di situ!`],
   },
   roll: {
@@ -99,18 +99,18 @@ const LINES = {
     id: [`NYAM! ${BADDIE} hampir memakanmu! Kamu kabur lewat terowongan ke kotak {to}.`,
       `AAAH! Ada ${BADDIE}! Lari!! Kamu sembunyi jauh di kotak {to}.`,
       `${BADDIE} lagi lapar… dan camilannya kamu. Kamu kabur ke kotak {to}. Fiuh.`,
-      `Glek. Salah kotak! ${BADDIE} mengejarmu sampai kotak {to}.`],
+      `Glek. Salah kotak! ${BADDIE} ngejar kamu sampai kotak {to}.`],
   },
   plain: {
     en: ['Square {to}. Safe… for now.', 'Square {to}. Phew, missed him!', 'Square {to}. Keep wiggling!'],
-    id: ['Kotak {to}. Aman… untuk sekarang.', 'Kotak {to}. Fiuh, lolos!', 'Kotak {to}. Terus merayap!'],
+    id: ['Kotak {to}. Aman… buat sekarang.', 'Kotak {to}. Fiuh, lolos!', 'Kotak {to}. Terus merayap!'],
   },
-  win: { en: [`YOU MADE IT! Square 30! ${BADDIE} can’t reach you up here.`], id: [`KAMU BERHASIL! Kotak 30! ${BADDIE} tidak bisa menyusul ke sini.`] },
+  win: { en: [`YOU MADE IT! Square 30! ${BADDIE} can’t reach you up here.`], id: [`KAMU BERHASIL! Kotak 30! ${BADDIE} nggak bisa nyusul ke sini.`] },
   code: { en: ['Your free bookmark code is below.'], id: ['Kode pembatas buku gratismu ada di bawah.'] },
-  funwin: { en: ['This was a just-for-fun round, so no prize this time. Order a bookmark to play the prize board!'], id: ['Ini ronde santai, jadi belum ada hadiah. Pesan pembatas buku untuk main di papan hadiah!'] },
-  again: { en: ['Back to square 1 for another round.'], id: ['Kembali ke kotak 1 untuk ronde berikutnya.'] },
-  empty: { en: ['Out of dice! Order another bookmark to roll again.'], id: ['Dadunya habis! Pesan pembatas buku lagi untuk lempar lagi.'] },
-  cancelled: { en: ['This order was cancelled, so it can’t roll dice.'], id: ['Pesanan ini dibatalkan, jadi tidak bisa lempar dadu.'] },
+  funwin: { en: ['This was a just-for-fun round, so no prize this time. Order a bookmark to play the prize board!'], id: ['Ini ronde santai, jadi nggak ada hadiah. Pesan pembatas buku biar bisa main di papan hadiah!'] },
+  again: { en: ['Back to square 1 for another round.'], id: ['Balik ke kotak 1 buat ronde berikutnya.'] },
+  empty: { en: ['Out of dice! Order another bookmark to roll again.'], id: ['Dadunya habis! Pesan pembatas buku lagi biar bisa lempar lagi.'] },
+  cancelled: { en: ['This order was cancelled, so it can’t roll dice.'], id: ['Pesanan ini dibatalin, jadi nggak bisa lempar dadu.'] },
 };
 // A message line remembers which line it was, so it can be shown again in the other language when the visitor switches.
 const pick = (key, v, i) => {

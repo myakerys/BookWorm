@@ -1,7 +1,7 @@
 // "You got dice rolls!" pop-up: confetti poppers from both sides of the screen, a party-popper sound,
 // and a button to the prize board. Shown once per order on this device (see order.js).
-import { lang } from './i18n.js?v=202612101731';
-import { holdMedia } from './sfx.js?v=202612101731';
+import { lang } from './i18n.js?v=202612101830';
+import { holdMedia } from './sfx.js?v=202612101830';
 
 const COLORS = ['#e2758f', '#d8c441', '#7b9a5a', '#fbf6ef', '#b04a63', '#5b8fd0', '#f2a65a'];
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -105,7 +105,7 @@ export function celebrate({ rolls, href }) {
   const id = lang() === 'id';
   const T = id ? {
     hi: 'Selamat!', got: `Kamu dapat ${rolls} lemparan dadu!`,
-    sub: 'Satu lemparan untuk setiap pembatas buku yang kamu pesan. Capai kotak 30 tanpa ketangkap Mean Green untuk menang pembatas buku gratis.',
+    sub: 'Satu lemparan buat tiap pembatas buku yang kamu pesan. Sampai kotak 30 tanpa ketangkap Mean Green, menang pembatas buku gratis.',
     play: 'Main sekarang', later: 'Nanti dulu',
   } : {
     hi: 'Congratulations!', got: `You got ${rolls} dice roll${rolls === 1 ? '' : 's'}!`,
