@@ -1,10 +1,10 @@
-import { loadCatalog } from '../api.js?v=202612070300';
-import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, pickedLines, setPicked } from '../cart.js?v=202612070300';
-import { priceCart, bundleRegular, indexCatalog } from '../pricing.js?v=202612070300';
-import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, IDEA_HEAD, paintCountdown, icon } from '../ui.js?v=202612070300';
-import { SEED } from '../seed.js?v=202612070300';
-import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612070300';
-import { placeStored, placeLine, UPLOAD_TIP } from '../placer.js?v=202612070300';
+import { loadCatalog } from '../api.js?v=202612101731';
+import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, setLevel, pickedLines, setPicked } from '../cart.js?v=202612101731';
+import { priceCart, bundleRegular, indexCatalog, designFees } from '../pricing.js?v=202612101731';
+import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, IDEA_HEAD, paintCountdown, icon, feeHtml, levelSelect } from '../ui.js?v=202612101731';
+import { SEED } from '../seed.js?v=202612101731';
+import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612101731';
+import { placeStored, placeLine, UPLOAD_TIP } from '../placer.js?v=202612101731';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -12,6 +12,7 @@ let cat;
 try { cat = await loadCatalog(); } catch { fatal(page, 'We couldn’t load your cart. Check your connection and refresh.'); throw new Error('catalog'); }
 renderChrome('cart', cat.settings);
 const idx = indexCatalog(cat);
+const fees = designFees(cat.settings);
 
 const img = d => (d ? thumbOf(d) : IDEA_HEAD);
 
@@ -85,11 +86,12 @@ function singleRow(r) {
     <a class="thumb tile cat-${esc(d.category)}" href="product.html?id=${encodeURIComponent(d.id)}"><img src="${esc(img(d))}" alt=""></a>
     <div>
       <h3>${esc(d.title)}</h3>
-      <p class="sub">${esc(r.category.name)} · ${rp(r.unit)} each</p>
+      <p class="sub">${esc(r.category.name)} · ${rp(r.unit)} each${r.fee ? '<br>' + feeHtml(r.level, r.fee) : ''}</p>
       ${d.is_custom ? `
         ${l.file ? `<div style="margin-top:8px"><span class="file-chip">${esc(fileChip(l.file))}<button type="button" data-unfile="${l.id}" aria-label="Remove design file">×</button></span>${placeLine(l.file, l.id)}</div>` : ''}
         <textarea class="input" data-note="${l.id}" maxlength="500" style="margin-top:8px;min-height:60px" placeholder="${l.file ? 'Anything we should know? (optional)' : 'Describe your custom design'}" aria-label="${l.file ? 'Anything we should know about your design' : 'Describe your custom design'}">${esc(l.note || '')}</textarea>
         <label class="file-add">${l.file ? 'Replace design file' : 'Or upload your own design'}<input type="file" class="sr" accept="${DESIGN_ACCEPT}" data-file="${l.id}"></label>
+        ${l.file ? '' : levelSelect(`data-level="${l.id}"`, l.level, fees)}
         ${l.file ? '' : `<p class="small muted up-tip">${UPLOAD_TIP}</p>`}` : ''}
       ${r.problem ? `<p class="warn">${esc(r.problem)}</p>` : ''}
       <div class="row">
@@ -111,7 +113,7 @@ function bundleRow(r) {
       <p class="sub">${b.slots.map(s => esc(idx.category[s]?.name || s)).join(' + ')} · ${rp(r.unit)} each</p>
       <div class="sets">${r.sets.map((set, si) => `
         <div class="set"><span class="k">${si + 1}</span>
-          <span class="picks">${set.map(p => `<span class="pick">${p.design ? `<img src="${esc(img(p.design))}" alt="">${esc(p.design.title)}${p.file ? ` <em class="muted">${esc(fileChip(p.file))}</em>` : ''}${p.note ? ` <em class="muted">(“${esc(p.note)}”)</em>` : ''}` : '<em class="muted">missing</em>'}</span>`).join('<span class="muted">+</span>')}</span>
+          <span class="picks">${set.map(p => `<span class="pick">${p.design ? `<img src="${esc(img(p.design))}" alt="">${esc(p.design.title)}${p.fee ? ' ' + feeHtml(p.level, p.fee) : ''}${p.file ? ` <em class="muted">${esc(fileChip(p.file))}</em>` : ''}${p.note ? ` <em class="muted">(“${esc(p.note)}”)</em>` : ''}` : '<em class="muted">missing</em>'}</span>`).join('<span class="muted">+</span>')}</span>
           ${r.sets.length > 1 ? `<button class="x" type="button" data-rmset="${l.id}:${si}" aria-label="Remove bundle ${si + 1}">×</button>` : ''}
         </div>`).join('')}</div>
       ${r.problem ? `<p class="warn">${esc(r.problem)}</p>` : ''}
@@ -161,6 +163,8 @@ page.addEventListener('change', e => {
   if (e.target.closest('[data-pickall]')) { setPicked(null, e.target.checked); draw(); page.querySelector('[data-pickall]')?.focus(); return; }
   const input = e.target.closest('[data-line] input');
   if (input) { setQty(input.closest('[data-line]').dataset.line, Math.max(1, Math.min(200, Math.round(+input.value) || 1))); draw(); }
+  const lv = e.target.closest('[data-level]');
+  if (lv) { setLevel(lv.dataset.level, lv.value); draw(); return; }
   const note = e.target.closest('[data-note]');
   if (note) { setNote(note.dataset.note, note.value.trim()); draw(); }
   const fi = e.target.closest('[data-file]');

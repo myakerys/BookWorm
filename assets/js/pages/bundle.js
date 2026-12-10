@@ -1,10 +1,10 @@
-import { loadCatalog } from '../api.js?v=202612070300';
-import { getCart, putBundle } from '../cart.js?v=202612070300';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612070300';
-import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, catName } from '../ui.js?v=202612070300';
-import { SEED } from '../seed.js?v=202612070300';
-import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612070300';
-import { placeStored, placeLine, UPLOAD_TIP_SHORT } from '../placer.js?v=202612070300';
+import { loadCatalog } from '../api.js?v=202612101731';
+import { getCart, putBundle } from '../cart.js?v=202612101731';
+import { indexCatalog, bundleRegular, designFees, LEVELS } from '../pricing.js?v=202612101731';
+import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, catName, feeHtml, levelSelect } from '../ui.js?v=202612101731';
+import { SEED } from '../seed.js?v=202612101731';
+import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612101731';
+import { placeStored, placeLine, UPLOAD_TIP_SHORT } from '../placer.js?v=202612101731';
 
 renderChrome('bundles', SEED.settings);
 const page = $('#page');
@@ -26,7 +26,11 @@ const pre = idx.design[q.get('pick')];
 if (!editLine && pre) { const k = b.slots.indexOf(pre.category); if (k >= 0) sets[0][k] = { design: pre.id, note: '' }; }
 document.title = `${b.name} bundle · Bookworm`;
 
-const filled = p => p && idx.design[p.design] && (!idx.design[p.design].is_custom || !!p.file || (p.note || '').trim().length >= 3);
+const fees = designFees(cat.settings);
+// a custom slot needs its own design file, or a description plus how detailed it is (that sets the design fee)
+const filled = p => p && idx.design[p.design] && (!idx.design[p.design].is_custom || !!p.file || ((p.note || '').trim().length >= 3 && LEVELS.includes(p.level)));
+const feeOf = p => (p && idx.design[p.design]?.is_custom && !p.file && LEVELS.includes(p.level) ? fees[p.level] : 0);
+const feeSum = () => sets.reduce((a, s) => a + s.reduce((n, p) => n + feeOf(p), 0), 0);
 const missing = () => sets.reduce((a, s) => a + s.filter(p => !filled(p)).length, 0);
 
 page.innerHTML = `
@@ -66,6 +70,7 @@ function slotHtml(si, k) {
       ${p.file ? `<span class="file-chip">${esc(fileChip(p.file))}<button type="button" data-unfile="${si}-${k}" aria-label="Remove design file">×</button></span>${placeLine(p.file, `${si}-${k}`)}` : ''}
       <textarea class="input" data-note="${si}-${k}" maxlength="500" placeholder="${p.file ? 'Anything we should know? (optional)' : 'Describe your custom design'}" aria-label="${p.file ? 'Anything we should know about your design' : 'Describe your custom design'}">${esc(p.note || '')}</textarea>
       <label class="file-add">${p.file ? 'Replace design file' : 'Or upload your own design'}<input type="file" class="sr" accept="${DESIGN_ACCEPT}" data-file="${si}-${k}"></label>
+      ${p.file ? '' : levelSelect(`data-level="${si}-${k}"`, p.level, fees, true)}
       ${p.file ? '' : `<span class="small muted up-tip">${UPLOAD_TIP_SHORT}</span>`}
       <span class="err" data-ferr="${si}-${k}" hidden></span>` : ''}
   </div>`;
@@ -84,7 +89,7 @@ function draw() {
 }
 function bar() {
   const n = sets.length, left = missing();
-  $('#bar-total').innerHTML = `${rp(b.price * n)}<small>${n} bundle${n > 1 ? 's' : ''} · save ${rp((reg - b.price) * n)}${left ? ` · ${left} pick${left > 1 ? 's' : ''} left` : ''}</small>`;
+  $('#bar-total').innerHTML = `${rp(b.price * n + feeSum())}<small>${n} bundle${n > 1 ? 's' : ''} · save ${rp((reg - b.price) * n)}${left ? ` · ${left} pick${left > 1 ? 's' : ''} left` : ''}</small>`;
   const go = $('#go');
   go.textContent = !cat.settings.store_open ? 'Orders closed' : editLine ? 'Review & save' : `Review & add`;
   go.setAttribute('aria-disabled', left || !cat.settings.store_open ? 'true' : 'false');
@@ -97,7 +102,7 @@ $('#builder').addEventListener('click', async e => {
     const id = await pickDesign(cat, b.slots[k], sets[si][k]?.design);
     if (id) {
       const keep = sets[si][k]?.design === id;
-      sets[si][k] = { design: id, note: keep ? sets[si][k].note : '', ...(keep && sets[si][k].file ? { file: sets[si][k].file } : {}) };
+      sets[si][k] = { design: id, note: keep ? sets[si][k].note : '', ...(keep && sets[si][k].file ? { file: sets[si][k].file } : {}), ...(keep && sets[si][k].level ? { level: sets[si][k].level } : {}) };
       draw();
       // custom: just bring the description box into view. No auto-focus: on phones that pops the keyboard up and zooms in.
       if (idx.design[id].is_custom) $(`[data-note="${si}-${k}"]`)?.closest('.bslot-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -128,6 +133,13 @@ $('#builder').addEventListener('input', e => {
 });
 
 $('#builder').addEventListener('change', async e => {
+  const lv = e.target.closest('[data-level]');
+  if (lv) {
+    const [si, k] = lv.dataset.level.split('-').map(Number);
+    sets[si][k].level = lv.value;
+    $(`#set-${si}`).classList.toggle('incomplete', !sets[si].every(filled));
+    bar(); return;
+  }
   const t = e.target.closest('[data-file]');
   if (!t?.files[0]) return;
   const [si, k] = t.dataset.file.split('-').map(Number);
@@ -164,11 +176,11 @@ $('#go').addEventListener('click', () => {
     <div class="sets" style="margin:0 0 16px">${sets.map((s, si) => `
       <div class="set"><span class="k">${si + 1}</span><span class="picks">${s.map(p => {
         const d = idx.design[p.design];
-        return `<span class="pick"><img src="${esc(thumbOf(d))}" alt="">${esc(d.title)}${p.file ? ` <em class="muted">${esc(fileChip(p.file))}</em>` : ''}${p.note ? ` <em class="muted">(“${esc(p.note)}”)</em>` : ''}</span>`;
+        return `<span class="pick"><img src="${esc(thumbOf(d))}" alt="">${esc(d.title)}${feeOf(p) ? ' ' + feeHtml(p.level, feeOf(p)) : ''}${p.file ? ` <em class="muted">${esc(fileChip(p.file))}</em>` : ''}${p.note ? ` <em class="muted">(“${esc(p.note)}”)</em>` : ''}</span>`;
       }).join('<span class="muted">+</span>')}</span></div>`).join('')}</div>
-    <div class="tot"><span>Regular price</span><span>${rp(reg * n)}</span></div>
+    <div class="tot"><span>Regular price</span><span>${rp(reg * n + feeSum())}</span></div>
     <div class="tot save"><span>Bundle savings</span><span>−${rp((reg - b.price) * n)}</span></div>
-    <div class="tot big"><span>Total</span><span>${rp(b.price * n)}</span></div>
+    <div class="tot big"><span>Total</span><span>${rp(b.price * n + feeSum())}</span></div>
     <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">
       <button class="btn" type="button" id="confirm" style="flex:1">${editLine ? 'Save bundle' : 'Add to cart'}</button>
       <button class="btn alt" type="button" data-close>Keep editing</button>

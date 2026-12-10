@@ -2,9 +2,9 @@
 //  • LIVE mode  — config.js has Supabase keys: real database, storage and login.
 //  • PREVIEW mode — no keys yet: everything is kept in this browser only, so the
 //    whole flow can be tried before the database exists. Nothing is sent anywhere.
-import { CONFIG, IS_LIVE } from './config.js?v=202612070300';
-import { SEED } from './seed.js?v=202612070300';
-import { priceCart, orderItems } from './pricing.js?v=202612070300';
+import { CONFIG, IS_LIVE } from './config.js?v=202612101731';
+import { SEED } from './seed.js?v=202612101731';
+import { priceCart, orderItems } from './pricing.js?v=202612101731';
 
 export const MODE = IS_LIVE ? 'live' : 'preview';
 
@@ -18,6 +18,7 @@ const ERRORS = {
   EMPTY_CART: 'Your cart is empty.',
   INCOMPLETE_BUNDLE: 'One of your bundles is missing a design. Please check your cart.',
   CUSTOM_NOTE: 'Please describe every custom design.',
+  CUSTOM_LEVEL: 'Pick how detailed each custom design is. Please check your cart.',
   UNAVAILABLE: 'Something in your cart just sold out. Please check your cart.',
   BAD_QTY: 'Please check the quantities in your cart.',
   RATE_LIMIT: 'Too many orders from this number in the last hour. Message us on WhatsApp instead.',
@@ -116,6 +117,12 @@ const live = {
   async rollDice(code, token) { const c = await sb(); return must(await c.rpc('roll_dice', { p_code: code, p_token: token })); },
   // Invite a friend: links the new order to the order code from the share link.
   async setOrderRef(code, token, ref) { const c = await sb(); return must(await c.rpc('set_order_ref', { p_code: code, p_token: token, p_ref: ref })); },
+  // Order notifications: this device's push subscription, linked to one order.
+  async pushSubscribe(code, token, sub, lang) {
+    const c = await sb(), k = sub.toJSON().keys;
+    must(await c.rpc('push_subscribe', { p_code: code, p_token: token, p_endpoint: sub.endpoint, p_p256dh: k.p256dh, p_auth: k.auth, p_lang: lang }));
+  },
+  async pushUnsubscribe(code, token, endpoint) { const c = await sb(); must(await c.rpc('push_unsubscribe', { p_code: code, p_token: token, p_endpoint: endpoint })); },
   // Sent straight (no database library needed), and with keepalive so it still arrives when the visitor is leaving the page.
   async track(p) {
     await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/track`, {
@@ -132,6 +139,8 @@ const live = {
     async me() { const c = await sb(); return must(await c.rpc('admin_me')); },
     async team() { const c = await sb(); return must(await c.rpc('admin_team')); },
     async changes(limit = 300) { const c = await sb(); return must(await c.rpc('admin_changes', { p_limit: limit })); },
+    // Pick-up reminder to everyone who turned on order notifications (orders not collected or cancelled).
+    async remindPickup(text) { const c = await sb(); const { data, error } = await c.functions.invoke('push-order', { body: { action: 'remind', text } }); if (error) throw error; return data; },
     async setMyName(name) { const c = await sb(); must(await c.rpc('set_my_name', { p_name: name })); },
     async session() {
       const c = await sb();
@@ -202,7 +211,7 @@ const preview = {
     if (!['transfer', 'cod'].includes(p.payment_method)) throw new Error('BAD_PAYMENT');
     if (!p.lines?.length) throw new Error('EMPTY_CART');
     const priced = priceCart(p.lines, cat);
-    if (!priced.ok) throw new Error(priced.rows.some(r => /custom/i.test(r.problem || '')) ? 'CUSTOM_NOTE' : 'INCOMPLETE_BUNDLE');
+    if (!priced.ok) throw new Error(priced.rows.some(r => /detailed/i.test(r.problem || '')) ? 'CUSTOM_LEVEL' : priced.rows.some(r => /custom/i.test(r.problem || '')) ? 'CUSTOM_NOTE' : 'INCOMPLETE_BUNDLE');
     const seq = read('bw_demo_seq', 0) + 1; write('bw_demo_seq', seq);
     const order = {
       id: seq, code: 'BW-' + String(seq).padStart(4, '0'), token: crypto.randomUUID?.() || String(Math.random()).slice(2),
@@ -242,6 +251,8 @@ const preview = {
   async getGame() { throw new Error('GAME_LIVE_ONLY'); },
   async rollDice() { throw new Error('GAME_LIVE_ONLY'); },
   async setOrderRef() { return false; },
+  async pushSubscribe() { throw new Error('Notifications need the live shop.'); },
+  async pushUnsubscribe() {},
   async track() { /* no stats in preview */ },
   admin: {
     async prizes() { return []; },
@@ -251,6 +262,7 @@ const preview = {
     async me() { const u = read('bw_demo_admin', {}); return { name: u.name || '', owner: true }; },
     async team() { const u = read('bw_demo_admin', {}); return [{ name: u.name || '', owner: true, me: true, since: new Date().toISOString() }]; },
     async changes() { return []; },
+    async remindPickup() { return { sent: 0, devices: 0 }; },
     async setMyName(name) { const u = read('bw_demo_admin', {}); u.name = name; write('bw_demo_admin', u); },
     async session() { return read('bw_demo_admin', null); },
     async signIn(email) { const u = { email: email || 'preview@bookworm', preview: true }; write('bw_demo_admin', u); return u; },

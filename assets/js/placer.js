@@ -2,8 +2,8 @@
 // moves it, resizes it and turns it, and can add a note ("leave out the text at the bottom").
 // Magnetic bookmarks have a front and a back: the back uses the same picture unless they choose another one.
 // We keep where they put it, plus a picture of the result, so the shop sees exactly what they meant.
-import { esc, sheet } from './ui.js?v=202612070300';
-import { putFile, getFile, checkDesignFile, DESIGN_ACCEPT } from './files.js?v=202612070300';
+import { esc, sheet } from './ui.js?v=202612101731';
+import { putFile, getFile, checkDesignFile, DESIGN_ACCEPT } from './files.js?v=202612101731';
 
 // Shapes in the proportions of the real bookmarks (the same as the product photos).
 // Magnetic: one side, with the cut-in corners. Clip-on: cut around the picture, so this is the most room it has.
@@ -21,7 +21,7 @@ const TIPS = {
   front: 'Magnetic bookmarks have a front and a back. Anything outside the line gets cut off.',
   back: 'The back uses the same picture as the front, unless you choose a different one.',
   backOwn: 'The back has its own picture.',
-  clip: 'Clip-ons are cut around the shape of your picture. The dotted line is the most room it has.',
+  clip: 'Clip-ons are cut around the shape of your picture. They’re 12 cm tall, and the width follows your picture.',
 };
 const INK = '#4a1d24', ROSE = '#b4506a', PAPER = '#fbf6ef';
 const ROT = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';

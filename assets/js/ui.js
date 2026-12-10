@@ -1,15 +1,29 @@
 // Shared UI: header/footer, formatting, cards, toast, zoom lightbox, design picker.
-import { MODE, loadCatalog, api, myOrders, lastSettings } from './api.js?v=202612070300';
-import { SEED } from './seed.js?v=202612070300';
-import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612070300';
-import { startI18n, lang } from './i18n.js?v=202612070300';
-import { track, rememberRef } from './visit.js?v=202612070300';
-import { startLurker } from './lurker.js?v=202612070300';
+import { MODE, loadCatalog, api, myOrders, lastSettings } from './api.js?v=202612101731';
+import { SEED } from './seed.js?v=202612101731';
+import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612101731';
+import { startI18n, lang } from './i18n.js?v=202612101731';
+import { track, rememberRef } from './visit.js?v=202612101731';
+import { startLurker } from './lurker.js?v=202612101731';
+import { LEVELS, LEVEL_NAME } from './pricing.js?v=202612101731';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const rp = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+// Design fee for custom bookmarks we design (see pricing.js). Words in their own tags so they get translated.
+export const feeHtml = (level, fee) => fee ? `<span class="fee-tag"><span>Design</span>: <span>${esc(LEVEL_NAME[level] || level)}</span> +${rp(fee)}</span>` : '';
+// A small level picker for the cart and the bundle builder (the product page has the full cards, see LEVEL_INFO).
+// short = for narrow spots (bundle slots): "+2k" instead of "+Rp2.000"
+export const levelSelect = (attr, level, fees, short = false) => `<label class="lvl-pick"><span>How detailed?</span>
+  <select class="input" ${attr}><option value="" ${level ? '' : 'selected'} disabled>Pick one</option>${LEVELS.map(k => `
+    <option value="${k}" ${k === level ? 'selected' : ''}>${LEVEL_NAME[k]} +${short && fees[k] % 1000 === 0 ? fees[k] / 1000 + 'k' : rp(fees[k])}</option>`).join('')}</select></label>`;
+// What each level means. One price covers both sides of a magnetic bookmark: the more detailed side decides.
+export const LEVEL_INFO = {
+  simple: 'One object or just text, on a plain background.',
+  medium: '2–4 objects, with a plain or single-colour background.',
+  detail: 'A full scene: lots of objects plus a background, like buildings, sky or a room.',
+};
 export const lines2br = s => esc(s).replace(/\n/g, '<br>');
 export const params = () => new URLSearchParams(location.search);
 export const WORM = 'assets/img/brand/worm-full.webp';      // lines on the glasses cleaned off
@@ -24,7 +38,10 @@ export const ideaArt = (label = 'your idea', big = false, category = '') =>
   `<div class="custom-tile${big ? ' big' : ''}"><span class="duo${category ? ' solo' : ''}" aria-hidden="true">${category
     ? `<img src="${ideaHead(category)}" alt="">`
     : `<img class="h-pink" src="${IDEA_HEAD}" alt=""><img class="h-green" src="${IDEA_GREEN}" alt="">`}</span><span class="lbl">${label}</span></div>`;
-export const SIZE = '12 cm × 3 cm';   // same for clip-on and magnetic
+// Magnetic: 12 cm is both sides together, so folded over the page it's 6 cm.
+// Clip-on: 12 cm tall; a custom one is cut around the customer's picture, so its width depends on the picture.
+export const sizeOf = d => d.category === 'mag' ? '12 × 3 cm open, 6 × 3 cm folded'
+  : d.is_custom ? '12 cm tall, width fits your picture' : '12 × 3 cm';
 
 export const icon = {
   bag: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
@@ -93,7 +110,7 @@ export function renderChrome(active, settings) {
               <li><a href="shop.html?c=mag">Magnetic bookmarks</a></li>
               <li><a href="shop.html?c=bundles">Bundles</a></li>
               <li><a href="order.html">Track my order</a></li>
-              ${installed() ? '' : '<li><button class="link foot-app" type="button" data-install>Get the Bookworm app</button></li>'}
+              ${installed() ? '' : '<li class="foot-app-li"><button class="link foot-app" type="button" data-install>Get the Bookworm app</button><span class="foot-app-note">No download needed.</span></li>'}
             </ul>
           </div>
           <div>
@@ -156,8 +173,8 @@ export function renderChrome(active, settings) {
    sw.js makes the site installable and keeps pages quick. "Get the Bookworm app" in the footer opens the phone's
    own install window where there is one (Android Chrome, desktop Chrome/Edge), or shows how to add it (iPhone). */
 let installPrompt = null;
-const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+export const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 addEventListener('beforeinstallprompt', e => { installPrompt = e; });
 addEventListener('appinstalled', () => { installPrompt = null; document.querySelectorAll('[data-install]').forEach(b => b.closest('li')?.remove()); });
 function appSetup() {
@@ -169,15 +186,22 @@ function appSetup() {
       try { await p.prompt(); return; } catch { /* fall through to the steps */ }
     }
     const share = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Share" style="vertical-align:-4px"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+    // Only shown when the browser can't open its own install window (always on iPhone). Checked against iOS 26 and
+    // Chrome in Dec 2026: menu names differ between versions, so the steps name the words to look for.
+    const ua = navigator.userAgent;
+    const macSafari = /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua) && !isIOS();
     const steps = isIOS()
-      ? ['Open this page in Safari.', `Tap the Share button ${share} at the bottom of the screen.`, 'Scroll down and tap “Add to Home Screen”, then “Add”.']
-      : /Android/i.test(navigator.userAgent)
-        ? ['Open this page in Chrome.', 'Tap the menu (the three dots, top right).', 'Tap “Install app” or “Add to Home screen”.']
-        : ['Open this page in Chrome or Edge.', 'Click the install button at the right end of the address bar, or open the browser menu and choose “Install Bookworm”.'];
+      ? [`Tap the Share button ${share}. If you don’t see it, tap ••• next to the address bar first.`,
+         'Tap “Add to Home Screen”. If it isn’t there, tap “View More”.', 'Tap “Add”.']
+      : /Android/i.test(ua)
+        ? ['Tap your browser’s menu (the three dots ⋮).', 'Tap “Install”, “Add to Home screen” or “Install and create shortcut”.']
+        : macSafari
+          ? ['In the menu bar, click File, then “Add to Dock”.']
+          : ['Click the install icon at the right end of the address bar.', 'No icon? Open the browser menu (⋮ or •••) and look for “Install” or “Apps”.'];
     sheet('Get the Bookworm app', `
       <div class="app-sheet">
         <img src="assets/img/brand/app-192.png" alt="" width="72" height="72">
-        <p>Bookworm on your home screen, opening like an app. It’s free and takes a few seconds.</p>
+        <p>No download, no app store. It’s on your home screen in seconds.</p>
       </div>
       <ol class="app-steps">${steps.map(s => `<li>${s}</li>`).join('')}</ol>`);
   });

@@ -1,9 +1,9 @@
 // Staff dashboard: orders, products, bundles & prices, settings, QR code.
-import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612070300';
-import { CONFIG } from '../config.js?v=202612070300';
-import { orderText, indexCatalog, bundleRegular } from '../pricing.js?v=202612070300';
-import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612070300';
-import { dontTrackThisBrowser } from '../visit.js?v=202612070300';
+import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612101731';
+import { CONFIG } from '../config.js?v=202612101731';
+import { orderText, indexCatalog, bundleRegular, feeLabel, designFees, LEVELS, LEVEL_NAME } from '../pricing.js?v=202612101731';
+import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612101731';
+import { dontTrackThisBrowser } from '../visit.js?v=202612101731';
 
 const app = $('#app');
 const STATUSES = ['pending', 'confirmed', 'processing', 'completed', 'cancelled'];
@@ -267,7 +267,7 @@ function renderPickup() {
   v.innerHTML = `
     <div class="sec-head pk-tools" style="margin:10px 0 14px"><div><h2 style="font-size:28px">Pick-up list</h2>
       <p>Everyone with an order, A to Z. Tick a name when they collect: the order is marked <b>Completed</b>.<br>Untick if it was a mistake.</p></div>
-      <button class="btn sm alt" type="button" id="pkprint">Print</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" id="pkremind">Send pick-up reminder</button><button class="btn sm alt" type="button" id="pkprint">Print</button></div></div>
     <div class="stats pk-tools" style="grid-template-columns:repeat(3,1fr)">
       <div class="stat patch"><span>To collect</span><b>${all.length - done}</b></div>
       <div class="stat patch green"><span>Collected</span><b>${done}</b></div>
@@ -283,8 +283,32 @@ function renderPickup() {
   $('#pq').addEventListener('input', e => { pq = e.target.value; const p = e.target.selectionStart; renderPickup(); const n = $('#pq'); n.focus(); n.setSelectionRange(p, p); });
   $('#pkhide').addEventListener('change', e => { pkHide = e.target.checked; renderPickup(); });
   $('#pkprint').addEventListener('click', () => print());
+  $('#pkremind').addEventListener('click', remindSheet);
   if (!v.pkBound) { v.pkBound = true; v.addEventListener('change', onCollect); }   // #view stays, so bind once
 }
+// Pick-up reminder: a phone notification to customers who turned on order updates
+// (orders that aren't collected or cancelled). Sent by the "push-order" Supabase function.
+function remindSheet() {
+  const s = cat.settings || {};
+  const text = `Your bookmarks are ready! Pick them up at ${s.pickup_label || 'our pick-up spot'}${s.pickup_detail ? ', ' + s.pickup_detail : ''}.`;
+  sheet('Send pick-up reminder', `
+    <p style="margin:0 0 10px">Goes to everyone who turned on order updates and hasn’t collected yet. It arrives as a notification on their phone.</p>
+    <textarea id="rmtext" rows="3" maxlength="200" style="width:100%">${esc(text.slice(0, 200))}</textarea>
+    <p class="small muted" style="margin:6px 0 14px">Customers without updates turned on won’t get this, so still message them on WhatsApp.</p>
+    <button class="btn" type="button" id="rmsend">Send reminder</button>`, (body, close) => {
+    body.querySelector('#rmsend').addEventListener('click', async e => {
+      const msg = body.querySelector('#rmtext').value.trim();
+      if (!msg) return;
+      e.target.disabled = true;
+      try {
+        const r = await A.remindPickup(msg);
+        close();
+        toast(r.devices ? `Reminder sent to ${r.sent} of ${r.devices} phone${r.devices === 1 ? '' : 's'}.` : 'Nobody has order updates turned on yet.');
+      } catch (err) { console.error(err); toast('Not sent: ' + esc(friendlyError(err))); e.target.disabled = false; }
+    });
+  });
+}
+
 async function onCollect(e) {
   {
     const box = e.target.closest('[data-collect]'); if (!box) return;
@@ -540,8 +564,8 @@ function renderOrders() {
 function itemsHtml(o) {
   const t = id => { const d = idx.design[id]; return d ? `<img src="${esc(thumbOf(d))}" alt="">` : ''; };
   return o.items.map(it => it.kind === 'single'
-    ? `<div class="it"><span><span class="it-thumbs">${t(it.design_id)}</span>${it.qty} × ${esc(it.name)} <small>${esc(it.category_name)} · ${rp(it.unit_price)} each${it.note ? `<br><b>Custom:</b> ${esc(it.note)}` : ''}</small></span><b>${rp(it.total)}</b></div>`
-    : `<div class="it"><span>${it.qty} × ${esc(it.name)} bundle <small>${rp(it.unit_price)} each (regular ${rp(it.regular)})<br>${it.sets.map((s, i) => `${i + 1}) <span class="it-thumbs">${s.map(p => t(p.design_id)).join('')}</span>${s.map(p => esc(p.design) + (p.note ? ` <b>[${esc(p.note)}]</b>` : '')).join(' + ')}`).join('<br>')}</small></span><b>${rp(it.total)}</b></div>`).join('');
+    ? `<div class="it"><span><span class="it-thumbs">${t(it.design_id)}</span>${it.qty} × ${esc(it.name)} <small>${esc(it.category_name)} · ${rp(it.unit_price)} each${it.design_fee ? `<br><b>${esc(feeLabel(it, rp))}</b>` : ''}${it.note ? `<br><b>Custom:</b> ${esc(it.note)}` : ''}</small></span><b>${rp(it.total)}</b></div>`
+    : `<div class="it"><span>${it.qty} × ${esc(it.name)} bundle <small>${rp(it.unit_price)} each (regular ${rp(it.regular)})<br>${it.sets.map((s, i) => `${i + 1}) <span class="it-thumbs">${s.map(p => t(p.design_id)).join('')}</span>${s.map(p => esc(p.design) + (p.design_fee ? ` <b>(${esc(feeLabel(p, rp))})</b>` : '') + (p.note ? ` <b>[${esc(p.note)}]</b>` : '')).join(' + ')}`).join('<br>')}</small></span><b>${rp(it.total)}</b></div>`).join('');
 }
 
 function openOrder(code) {
@@ -834,6 +858,12 @@ function renderBundles() {
         <label class="field" style="margin:0"><span>One-line explainer</span><input type="text" name="blurb" maxlength="120" value="${esc(c.blurb || '')}"></label>
         <button class="btn sm" type="submit" style="grid-column:1/-1;justify-self:start">Save ${esc(c.name)}</button></form>`).join('')}
     </div>
+    <div class="panel-box" style="margin-top:14px"><h3>Design fees</h3>
+      <p class="small muted" style="margin:0 0 10px">Added to a custom bookmark when we design it. One fee per bookmark (both sides), set by its most detailed side. Customers who upload their own design pay none.</p>
+      <form id="feef" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end">
+        ${LEVELS.map(k => `<label class="field" style="margin:0"><span>${LEVEL_NAME[k]} (Rp)</span><input type="number" name="${k}" min="0" step="500" value="${designFees(cat.settings)[k]}"></label>`).join('')}
+        <button class="btn sm" type="submit" style="grid-column:1/-1;justify-self:start">Save design fees</button></form>
+    </div>
     <div class="sec-head" style="margin:20px 0 12px"><div><h2 style="font-size:28px">Bundles</h2><p>Customers pick a design for every slot.</p></div>
       <button class="btn sm" type="button" id="newb">+ New bundle</button></div>
     <div class="plist">${cat.bundles.map(b => `
@@ -848,6 +878,13 @@ function renderBundles() {
     try { await A.saveCategory({ id: c.id, name: c.name, sort: c.sort, price: Math.max(0, +fd.get('price') || 0), blurb: fd.get('blurb').trim() }); await reloadCatalog(); renderBundles(); toast('Price saved ✓'); }
     catch (err) { toast('Not saved: ' + esc(friendlyError(err))); }
   }));
+  $('#feef').addEventListener('submit', async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const design_fees = Object.fromEntries(LEVELS.map(k => [k, Math.max(0, Math.round(+fd.get(k) || 0))]));
+    try { await A.saveSettings({ design_fees }); await reloadCatalog(); renderBundles(); toast('Design fees saved ✓'); }
+    catch (err) { toast('Not saved: ' + esc(friendlyError(err))); }
+  });
   $('#newb').addEventListener('click', () => editBundle(null));
   $('#view').onclick = e => { const b = e.target.closest('[data-eb]'); if (b) editBundle(idx.bundle[b.dataset.eb]); };
   $('#view').onchange = null;

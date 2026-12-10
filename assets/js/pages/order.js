@@ -1,11 +1,13 @@
-import { loadCatalog, api, friendlyError, myOrders, MODE } from '../api.js?v=202612070300';
-import { orderText } from '../pricing.js?v=202612070300';
-import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD } from '../ui.js?v=202612070300';
-import { SEED } from '../seed.js?v=202612070300';
-import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612070300';
-import { placeDesign, canPlace, UPLOAD_TIP } from '../placer.js?v=202612070300';
-import { celebrate } from '../celebrate.js?v=202612070300';
-import { inviteLink, track } from '../visit.js?v=202612070300';
+import { loadCatalog, api, friendlyError, myOrders, rememberOrder, MODE } from '../api.js?v=202612101731';
+import { orderText } from '../pricing.js?v=202612101731';
+import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD, installed, isIOS, toast, feeHtml } from '../ui.js?v=202612101731';
+import { CONFIG } from '../config.js?v=202612101731';
+import { lang } from '../i18n.js?v=202612101731';
+import { SEED } from '../seed.js?v=202612101731';
+import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612101731';
+import { placeDesign, canPlace, UPLOAD_TIP } from '../placer.js?v=202612101731';
+import { celebrate } from '../celebrate.js?v=202612101731';
+import { inviteLink, track } from '../visit.js?v=202612101731';
 
 // The Bookworm board card: a yellow ladder like the ones on the board, out of its hole, with a gold sparkle at the top (the prize).
 const LADDER = (() => {
@@ -154,6 +156,62 @@ function listMine() {
     </div>`;
 }
 
+/* Order updates: a phone notification when staff confirm, start making, or check the payment
+   (sent by the "push-order" Supabase function). iPhones can only get them inside the installed app. */
+const PUSH_KEY = 'bw_push';
+const pushCodes = () => { try { return JSON.parse(localStorage.getItem(PUSH_KEY)) || []; } catch { return []; } };
+const savePushCodes = list => { try { localStorage.setItem(PUSH_KEY, JSON.stringify(list.slice(0, 20))); } catch { /* ignore */ } };
+const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!CONFIG.VAPID_PUBLIC_KEY && MODE === 'live';
+const keyBytes = k => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+
+async function updatesStrip(o) {
+  const slot = $('#updates-slot'); if (!slot) return;
+  const strip = (title, note, button) => `<div class="app-strip">
+    <img src="assets/img/brand/app-192.png" alt="" width="44" height="44">
+    <span><b>${title}</b><small>${note}</small></span>${button}</div>`;
+  const getApp = '<button class="btn sm alt" type="button" data-install>Get the app</button>';
+
+  if (!canPush()) {
+    // iPhone in Safari: notifications only work from the home-screen app
+    slot.innerHTML = installed() ? ''
+      : isIOS() ? strip('Get updates on this order', 'Add the Bookworm app to get a notification when it’s ready. No download needed.', getApp)
+      : strip('Track this order in one tap', 'Get the Bookworm app. No download needed.', getApp);
+    return;
+  }
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  const on = !!sub && Notification.permission === 'granted' && pushCodes().includes(o.code);
+  if (on) {
+    slot.innerHTML = strip('Updates are on', 'We’ll send a notification when this order changes. <button class="link" type="button" id="push-off">Turn off</button>', installed() ? '' : getApp);
+  } else if (Notification.permission === 'denied') {
+    slot.innerHTML = strip('Notifications are blocked', 'To get updates on this order, allow notifications for this site in your settings.', '');
+  } else {
+    slot.innerHTML = strip('Get updates on this order', 'A notification when it’s confirmed and ready for pick-up.', '<button class="btn sm" type="button" id="push-on">Turn on</button>');
+  }
+  $('#push-on')?.addEventListener('click', async e => {
+    e.target.disabled = true;
+    try {
+      if (await Notification.requestPermission() === 'granted') {
+        let s2 = await reg.pushManager.getSubscription();
+        if (!s2) s2 = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(CONFIG.VAPID_PUBLIC_KEY) });
+        await api.pushSubscribe(o.code, token, s2, lang());
+        savePushCodes([o.code, ...pushCodes().filter(c => c !== o.code)]);
+      }
+    } catch (err) { console.error(err); toast('Couldn’t turn on updates. Please try again.'); }
+    updatesStrip(o);
+  });
+  $('#push-off')?.addEventListener('click', async e => {
+    e.target.disabled = true;
+    const rest = pushCodes().filter(c => c !== o.code);
+    try {
+      await api.pushUnsubscribe(o.code, token, sub.endpoint);
+      savePushCodes(rest);
+      if (!rest.length) await sub.unsubscribe();   // no other order is using it on this device
+    } catch (err) { console.error(err); toast('Couldn’t turn off updates. Please try again.'); }
+    updatesStrip(o);
+  });
+}
+
 async function load() {
   let o;
   try { o = await api.getOrder(code, token); } catch (e) {
@@ -161,6 +219,9 @@ async function load() {
     return;
   }
   const isNew = q.get('new');
+  // Opened inside the installed Bookworm app: keep this order in the app's own "My orders" list.
+  // (On iPhones the app doesn't share what Safari saved, so it has to learn the order here. Not on staff devices.)
+  if (installed() && localStorage.getItem('bw_notrack') !== '1' && !myOrders().some(x => x.code === o.code)) rememberOrder({ code: o.code, token, total: o.total });
   if (isNew && !sessionStorage.getItem('bw_tracked_' + code)) { track('order'); try { sessionStorage.setItem('bw_tracked_' + code, '1'); } catch { /* ignore */ } }
   const steps = ['pending', 'confirmed', 'processing', 'completed'];
   const stepNames = ['Received', 'Confirmed', 'Making', 'Done'];
@@ -185,6 +246,7 @@ async function load() {
       ${['completed', 'cancelled'].includes(o.status)
         ? `<div class="order-code" data-noi18n>${esc(o.code)}</div>`
         : `<button class="btn pickup-btn" type="button" id="showcard">${TICKET} ${o.fulfillment === 'delivery' ? 'Show this when we meet' : 'Show this at pick-up'}</button>`}
+      ${['completed', 'cancelled'].includes(o.status) ? '' : '<div id="updates-slot"></div>'}
       ${MODE === 'preview' ? '<p class="small muted" style="margin-top:10px">Preview mode: this order is saved on this device only.<br>Send it to us on WhatsApp so we actually see it.</p>' : ''}
     </div>
 
@@ -219,8 +281,8 @@ async function load() {
     <section class="box">
       <h2>Items</h2>
       <div class="mini-items">${o.items.map(it => it.kind === 'single'
-        ? `<div class="it"><span>${it.qty} × ${esc(it.name)}<small>${esc(it.category_name)}${it.note ? ' · “' + esc(it.note) + '”' : ''}</small></span><b>${rp(it.total)}</b></div>`
-        : `<div class="it"><span>${it.qty} × ${esc(it.name)} bundle<small>${it.sets.map((set, i) => `${i + 1}) ${set.map(p => esc(p.design) + (p.note ? ' (“' + esc(p.note) + '”)' : '')).join(' + ')}`).join('<br>')}</small></span><b>${rp(it.total)}</b></div>`).join('')}</div>
+        ? `<div class="it"><span>${it.qty} × ${esc(it.name)}<small>${esc(it.category_name)}${it.design_fee ? ' · ' + feeHtml(it.design_level, it.design_fee) : ''}${it.note ? ' · “' + esc(it.note) + '”' : ''}</small></span><b>${rp(it.total)}</b></div>`
+        : `<div class="it"><span>${it.qty} × ${esc(it.name)} bundle<small>${it.sets.map((set, i) => `${i + 1}) ${set.map(p => esc(p.design) + (p.design_fee ? ' ' + feeHtml(p.design_level, p.design_fee) : '') + (p.note ? ' (“' + esc(p.note) + '”)' : '')).join(' + ')}`).join('<br>')}</small></span><b>${rp(it.total)}</b></div>`).join('')}</div>
       ${o.discount ? `<div class="tot save"><span>Bundle savings</span><span>−${rp(o.discount)}</span></div>` : ''}
       <div class="tot big"><span>Total</span><span>${rp(o.total)}</span></div>
     </section>
@@ -248,6 +310,8 @@ async function load() {
       <button class="btn alt" type="button" id="copy">Copy order link</button>
       <a class="btn alt" href="shop.html">Back to shop</a>
     </div>`;
+
+  updatesStrip(o);
 
   // Bookworm board: dice rolls are given as soon as the order is placed.
   if (o.status !== 'cancelled') api.getGame(code, token).then(g => {

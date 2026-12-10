@@ -12,6 +12,10 @@ export const CONFIG = {
 
   // The public address of the shop (used for the QR code and share links).
   SITE_URL: 'https://bookworm.bookwormera.workers.dev/',
+
+  // Public key for order notifications (safe to share). Its private twin lives
+  // only in Supabase → Edge Functions → Secrets. Never put the private one here.
+  VAPID_PUBLIC_KEY: 'BFwTyH_QV2MyBLnWbqLMErzWZDJPJMeTLAMcPfThdg90JIqTqLQaY01bW0GoYo4xebNG1hK8cv3Ak7igPY80Wfg',
 };
 
 export const IS_LIVE = Boolean(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);

@@ -1,10 +1,10 @@
-import { loadCatalog, api, friendlyError, rememberOrder, MODE, dropCatalogCache } from '../api.js?v=202612070300';
-import { getCart, pickedLines, clearPicked } from '../cart.js?v=202612070300';
-import { priceCart } from '../pricing.js?v=202612070300';
-import { $, $$, esc, rp, renderChrome, fatal, sheet, lines2br, paintCountdown } from '../ui.js?v=202612070300';
-import { savedRef, forgetRef } from '../visit.js?v=202612070300';
-import { SEED } from '../seed.js?v=202612070300';
-import { cartFiles, getFile, deleteFile, noteWithFile, fileChip } from '../files.js?v=202612070300';
+import { loadCatalog, api, friendlyError, rememberOrder, MODE, dropCatalogCache } from '../api.js?v=202612101731';
+import { getCart, pickedLines, clearPicked } from '../cart.js?v=202612101731';
+import { priceCart } from '../pricing.js?v=202612101731';
+import { $, $$, esc, rp, renderChrome, fatal, sheet, lines2br, paintCountdown, feeHtml } from '../ui.js?v=202612101731';
+import { savedRef, forgetRef } from '../visit.js?v=202612101731';
+import { SEED } from '../seed.js?v=202612101731';
+import { cartFiles, getFile, deleteFile, noteWithFile, fileChip } from '../files.js?v=202612101731';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -92,8 +92,8 @@ page.innerHTML = `
     <aside class="summary patch white">
       <h2>Your order</h2>
       <div class="mini-items">${P.rows.map(r => r.line.kind === 'single'
-        ? `<div class="it"><span>${r.qty} × ${esc(r.design.title)}<small>${esc(r.category.name)}${r.line.file ? ' · ' + esc(fileChip(r.line.file)) : ''}</small></span><b>${rp(r.total)}</b></div>`
-        : `<div class="it"><span>${r.qty} × ${esc(r.bundle.name)} bundle<small>${r.sets.map((set, i) => `${i + 1}) ${set.map(p => esc(p.design.title) + (p.file ? ' (' + esc(fileChip(p.file)) + ')' : '')).join(' + ')}`).join('<br>')}</small></span><b>${rp(r.total)}</b></div>`).join('')}</div>
+        ? `<div class="it"><span>${r.qty} × ${esc(r.design.title)}<small>${esc(r.category.name)}${r.fee ? ' · ' + feeHtml(r.level, r.fee) : ''}${r.line.file ? ' · ' + esc(fileChip(r.line.file)) : ''}</small></span><b>${rp(r.total)}</b></div>`
+        : `<div class="it"><span>${r.qty} × ${esc(r.bundle.name)} bundle<small>${r.sets.map((set, i) => `${i + 1}) ${set.map(p => esc(p.design.title) + (p.fee ? ' ' + feeHtml(p.level, p.fee) : '') + (p.file ? ' (' + esc(fileChip(p.file)) + ')' : '')).join(' + ')}`).join('<br>')}</small></span><b>${rp(r.total)}</b></div>`).join('')}</div>
       <div class="tot"><span>Regular price</span><span>${rp(P.regular)}</span></div>
       ${P.savings ? `<div class="tot save"><span>Bundle savings</span><span>−${rp(P.savings)}</span></div>` : ''}
       <div class="tot big"><span>Total</span><span>${rp(P.total)}</span></div>
@@ -139,6 +139,9 @@ function validate() {
   return !first;
 }
 
+// For a custom bookmark: they upload their own design (no design fee), or we design it at the level they picked.
+const designPick = p => p.file ? { own: true } : p.level ? { level: p.level } : {};
+
 form.addEventListener('submit', e => {
   e.preventDefault();
   if (!validate()) return;
@@ -147,8 +150,8 @@ form.addEventListener('submit', e => {
     fulfillment: radio('fulfillment'), address: radio('fulfillment') === 'delivery' ? campusSpot() : '',
     payment_method: 'transfer', notes: val('notes'),   // pre-orders are paid up front: no cash option
     lines: lines.map(l => l.kind === 'single'
-      ? { kind: 'single', design: l.design, qty: l.qty, note: noteWithFile(l.note, l.file) }
-      : { kind: 'bundle', bundle: l.bundle, sets: l.sets.map(set => set.map(p => ({ design: p.design, note: noteWithFile(p.note, p.file) }))) }),
+      ? { kind: 'single', design: l.design, qty: l.qty, note: noteWithFile(l.note, l.file), ...designPick(l) }
+      : { kind: 'bundle', bundle: l.bundle, sets: l.sets.map(set => set.map(p => ({ design: p.design, note: noteWithFile(p.note, p.file), ...designPick(p) }))) }),
   };
   sheet('Review your order', `
     <div class="mini-items">${$('.mini-items').innerHTML}</div>

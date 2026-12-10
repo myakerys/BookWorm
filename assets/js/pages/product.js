@@ -1,12 +1,12 @@
-import { loadCatalog, myOrders } from '../api.js?v=202612070300';
-import { lang } from '../i18n.js?v=202612070300';
-import { addSingle, singleQty } from '../cart.js?v=202612070300';
-import { indexCatalog, bundleRegular } from '../pricing.js?v=202612070300';
+import { loadCatalog, myOrders } from '../api.js?v=202612101731';
+import { lang } from '../i18n.js?v=202612101731';
+import { addSingle, singleQty } from '../cart.js?v=202612101731';
+import { indexCatalog, bundleRegular, designFees, LEVELS, LEVEL_NAME } from '../pricing.js?v=202612101731';
 import { $, $$, esc, rp, renderChrome, productCard, lightbox, toast, thumbOf, params, fatal, lines2br, numLabel,
-  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, SIZE, rollNote } from '../ui.js?v=202612070300';
-import { SEED } from '../seed.js?v=202612070300';
-import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612070300';
-import { placeDesign, canPlace, withPlacement } from '../placer.js?v=202612070300';
+  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, sizeOf, rollNote, LEVEL_INFO } from '../ui.js?v=202612101731';
+import { SEED } from '../seed.js?v=202612101731';
+import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612101731';
+import { placeDesign, canPlace, withPlacement } from '../placer.js?v=202612101731';
 
 renderChrome('shop', SEED.settings);
 const page = $('#page');
@@ -19,6 +19,19 @@ if (!d) { fatal(page, 'That bookmark has wandered off the shelf.'); throw new Er
 
 const c = idx.category[d.category];
 const s = cat.settings;
+const fees = designFees(s);
+// Example pictures for the levels: the back of Crime and Punishment (simple) and its front (a full scene).
+const LEVEL_EG = { simple: 'assets/img/products/mag-crime-and-punishment-b-sm.webp', detail: 'assets/img/products/mag-crime-and-punishment-a-sm.webp' };
+// what to write: for magnetic, both sides
+const PH = d.category === 'mag' ? 'e.g. Front: Heathcliff on the moors. Back: ‘whatever our souls are made of’' : 'e.g. Heathcliff on the moors with ‘whatever our souls are made of’';
+const level = () => document.querySelector('[name=lvl]:checked')?.value || '';
+// "Rp10.000 + Rp4.000 design" once a level is picked; before that, the range.
+function priceFee() {
+  if (document.querySelector('[name=cmode]:checked')?.value === 'file') return '';
+  const k = level();
+  return k ? ` <small>+ ${rp(fees[k])} <span>design</span></small>`
+    : ` <small>+ <span>design fee from</span> ${rp(Math.min(...LEVELS.map(x => fees[x])))}</small>`;
+}
 const siblings = cat.designs.filter(x => x.category === d.category);
 // Magnetic photos are named …-stand / … / …-a / …-b; anything uploaded later just gets no label.
 const labelOf = src => {
@@ -71,8 +84,8 @@ page.innerHTML = `
         <p class="eyebrow">${esc(c.name)} bookmark${d.number ? ' · ' + numLabel(d) : ''}</p>
         <h1>${esc(d.title)}</h1>
         ${d.author ? `<p class="by book">${esc(d.author)}</p>` : ''}
-        <p class="price">${rp(c.price)}</p>
-        <p class="size-spec"><span>Size</span> ${SIZE}</p>
+        <p class="price" id="price">${rp(c.price)}${d.is_custom ? priceFee() : ''}</p>
+        <p class="size-spec"><span>Size</span> ${sizeOf(d)}</p>
         ${d.description ? `<p class="desc">${lines2br(d.description)}</p>` : ''}
 
         <div class="field-label">Design <span>${siblings.filter(x => x.available && !x.is_custom).length} designs${siblings.some(x => x.is_custom && x.available) ? ' + custom' : ''}</span></div>
@@ -84,9 +97,20 @@ page.innerHTML = `
           <div class="field-label">Your design</div>
           <div class="cmode" role="radiogroup" aria-label="Your design">
             <label class="choice"><input type="radio" name="cmode" value="describe" checked>
-              <span><b>Design it for me</b><small>Describe it and we’ll design it.</small></span></label>
+              <span><b>Design it for me</b><small>Tell us your idea and we’ll design it.</small></span></label>
             <label class="choice"><input type="radio" name="cmode" value="file">
-              <span><b>I have my design</b><small>Upload it and place it on the bookmark.</small></span></label>
+              <span><b>I have my design</b><small>Upload it and place it on the bookmark. No design fee.</small></span></label>
+          </div>
+          <div id="lvl-box">
+            <div class="field-label">How detailed is it?</div>
+            <div class="lvl" role="radiogroup" aria-label="How detailed is it?">${LEVELS.map(k => `
+              <label class="choice"><input type="radio" name="lvl" value="${k}">
+                <span><b><span>${LEVEL_NAME[k]}</span> <span class="fee">+${rp(fees[k])}</span></b><small>${LEVEL_INFO[k]}</small></span>
+                ${LEVEL_EG[k] ? `<img src="${LEVEL_EG[k]}" alt="" loading="lazy">` : ''}</label>`).join('')}
+            </div>
+            ${d.category === 'mag' ? '<p class="small lvl-note"><b>One price covers both sides.</b> Pick the level of your most detailed side.</p>' : ''}
+            <p class="small muted lvl-note">Not sure? Pick the closest one. If it’s a different level, we’ll message you on WhatsApp before we start.</p>
+            <span class="err" id="lvl-err" hidden>Pick how detailed your design is.</span>
           </div>
           <div id="file-box" class="field" hidden>
             <div class="upload">
@@ -100,7 +124,7 @@ page.innerHTML = `
             <span class="err" id="file-err" hidden></span>
           </div>
           <label class="field note-field"><span id="note-label">Describe your design <em>(character, quote, book, colours)</em></span>
-            <textarea id="note" maxlength="500" placeholder="e.g. Heathcliff on the moors with ‘whatever our souls are made of’"></textarea>
+            <textarea id="note" maxlength="500" placeholder="${esc(PH)}"></textarea>
             <span class="err" id="note-err" hidden>Tell us a little about the design first.</span></label>
           <p class="small muted" id="custom-tip" style="margin:-6px 0 0">We’ll confirm the sketch with you on WhatsApp.</p>` : ''}
 
@@ -191,12 +215,16 @@ const showMode = () => {
   const own = mode() === 'file';
   $('#file-box').hidden = !own;
   $('#note-label').innerHTML = own ? 'Anything we should know? <em>(optional)</em>' : 'Describe your design <em>(character, quote, book, colours)</em>';
-  $('#note').placeholder = own ? 'e.g. Leave out the text at the bottom, don’t crop the corners' :'e.g. Heathcliff on the moors with ‘whatever our souls are made of’';
+  $('#note').placeholder = own ? 'e.g. Leave out the text at the bottom, don’t crop the corners' : PH;
   $('#custom-tip').textContent = own ? 'We’ll check the file and message you on WhatsApp if anything needs fixing.' : 'We’ll confirm the sketch with you on WhatsApp.';
   $('#note-err').hidden = true; $('#file-err').hidden = true;
+  $('#lvl-box').hidden = own; $('#lvl-err').hidden = true;
+  showPrice();
 };
+const showPrice = () => { $('#price').innerHTML = rp(c.price) + priceFee(); };
 if (d.is_custom) {
   $$('[name=cmode]').forEach(r => r.addEventListener('change', showMode));
+  $$('[name=lvl]').forEach(r => r.addEventListener('change', () => { $('#lvl-err').hidden = true; showPrice(); }));
   $('#dfile').addEventListener('change', e => {
     const f = e.target.files[0] || null;
     const bad = f && checkDesignFile(f);
@@ -240,14 +268,18 @@ $('#add').addEventListener('click', async () => {
       try { file = await withPlacement(await putFile(picked), placed); }
       catch { $('#file-err').textContent = 'Your browser couldn’t keep this file. Try another browser, or send it to us on WhatsApp after ordering.'; $('#file-err').hidden = false; return; }
     } else {
+      $('#lvl-err').hidden = !!level();
+      if (!level()) { $('#lvl-box').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       $('#note-err').hidden = note.length >= 3;
       if (note.length < 3) { $('#note').focus(); return; }
     }
   }
   const qty = step ? step.get() : 1;
-  addSingle(d.id, qty, note, file);
-  if (d.is_custom) { $('#note').value = ''; picked = null; $('#dfile').value = ''; $('#dfile-name').textContent = 'PNG, JPG or PDF · max 15 MB'; setPlaced(null); }
-  toast(`<b>${qty} × ${esc(d.title)}</b> added · ${rp(c.price * qty)}${rollNote(qty)}`, { img: thumbOf(d), action: { href: 'cart.html', label: 'View cart' } });
+  const lvl = d.is_custom && !file ? level() : '', fee = lvl ? fees[lvl] : 0;
+  addSingle(d.id, qty, note, file, lvl);
+  if (d.is_custom) { $('#note').value = ''; picked = null; $('#dfile').value = ''; $('#dfile-name').textContent = 'PNG, JPG or PDF · max 15 MB'; setPlaced(null);
+    $$('[name=lvl]').forEach(r => { r.checked = false; }); showPrice(); }
+  toast(`<b>${qty} × ${esc(d.title)}</b> added · ${rp((c.price + fee) * qty)}${rollNote(qty)}`, { img: thumbOf(d), action: { href: 'cart.html', label: 'View cart' } });
 });
 
 // "✓ 2 already in your cart": so nobody adds the same one twice by accident
