@@ -45,8 +45,8 @@ const T = {
   // home
   'Bookworm · Magnetic & Clip-on Bookmarks': 'Bookworm · Pembatas Buku Magnetik & Clip-on',
   'Magnetic & clip-on bookmarks': 'Pembatas buku magnetik & clip-on',
-  'Bookmarks for the books that wrecked you.': 'Pembatas buku buat buku-buku yang bikin kamu ambyar.',
-  'Nine books, ten designs, one very nosy worm.': 'Sembilan buku, sepuluh desain, satu cacing yang kepo banget.',
+  'Holds your page, then your fridge, tie and tote.': 'Penanda halamanmu, bisa nempel di kulkas, dasi, sampai tote bag.',
+  'Still in use long after the last chapter.': 'Tetap kepakai walau bukunya udah tamat.',
   'Shop bookmarks': 'Belanja pembatas buku', 'Bundle & save': 'Paket hemat', 'Orders closed for now': 'Pesanan lagi ditutup',
   'Two ways to hold your place': 'Dua cara nandain halaman',
   'The shelf': 'Rak buku', 'Tap any design for a close-up.': 'Ketuk desainnya buat lihat lebih dekat.',
@@ -426,7 +426,7 @@ const P = [
 /* headings that mix normal and script lettering (matched on their inner HTML) */
 const S = c => `<span class="script">${c}</span>`;
 const H = {
-  [`Your bookworm ${S('era')} starts here`]: `Era ${S('bookworm')}-mu mulai di sini`,
+  [`Your bookworm ${S('era')} starts here`]: `Era ${S('bookworm')} kamu mulai di sini`,
   [`Pick your ${S('format')}`]: `Pilih ${S('formatmu')}`,
   [`Can you outrun ${S('Mean Green?')}`]: `Bisa kabur dari ${S('Mean Green?')}`,
   [`Hide and ${S('seek')}`]: `Petak ${S('umpet')}`,

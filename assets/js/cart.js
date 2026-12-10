@@ -4,8 +4,8 @@
 //   { id, kind: 'bundle', bundle, sets: [[{ design, note, file?, level? }, ...], ...] }   (qty = sets.length)
 // level: how detailed a custom design we make is ('simple' | 'medium' | 'detail'), which sets the design fee (pricing.js).
 // file = { id, name, type, size }: the customer's own design, kept in IndexedDB (see files.js).
-import { deleteFile } from './files.js?v=202612101830';
-import { track } from './visit.js?v=202612101830';
+import { deleteFile } from './files.js?v=202612101920';
+import { track } from './visit.js?v=202612101920';
 const KEY = 'bw_cart_v2';
 
 const uid = () => Math.random().toString(36).slice(2, 9);
