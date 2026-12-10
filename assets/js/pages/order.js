@@ -1,13 +1,13 @@
-import { loadCatalog, api, friendlyError, myOrders, rememberOrder, MODE } from '../api.js?v=202612101920';
-import { orderText } from '../pricing.js?v=202612101920';
-import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD, installed, isIOS, toast, feeHtml } from '../ui.js?v=202612101920';
-import { CONFIG } from '../config.js?v=202612101920';
-import { lang } from '../i18n.js?v=202612101920';
-import { SEED } from '../seed.js?v=202612101920';
-import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612101920';
-import { placeDesign, canPlace, UPLOAD_TIP } from '../placer.js?v=202612101920';
-import { celebrate } from '../celebrate.js?v=202612101920';
-import { inviteLink, track } from '../visit.js?v=202612101920';
+import { loadCatalog, api, friendlyError, myOrders, rememberOrder, MODE } from '../api.js?v=202612102200';
+import { orderText } from '../pricing.js?v=202612102200';
+import { $, esc, rp, renderChrome, params, lines2br, waLink, icon, sheet, WORM, IDEA_HEAD, installed, isIOS, toast, feeHtml } from '../ui.js?v=202612102200';
+import { CONFIG } from '../config.js?v=202612102200';
+import { lang } from '../i18n.js?v=202612102200';
+import { SEED } from '../seed.js?v=202612102200';
+import { checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612102200';
+import { placeDesign, canPlace, UPLOAD_TIP } from '../placer.js?v=202612102200';
+import { celebrate } from '../celebrate.js?v=202612102200';
+import { inviteLink, track } from '../visit.js?v=202612102200';
 
 // The Bookworm board card: a yellow ladder like the ones on the board, out of its hole, with a gold sparkle at the top (the prize).
 const LADDER = (() => {

@@ -1,11 +1,11 @@
 // Shared UI: header/footer, formatting, cards, toast, zoom lightbox, design picker.
-import { MODE, loadCatalog, api, myOrders, lastSettings } from './api.js?v=202612101920';
-import { SEED } from './seed.js?v=202612101920';
-import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612101920';
-import { startI18n, lang } from './i18n.js?v=202612101920';
-import { track, rememberRef } from './visit.js?v=202612101920';
-import { startLurker } from './lurker.js?v=202612101920';
-import { LEVELS, LEVEL_NAME } from './pricing.js?v=202612101920';
+import { MODE, loadCatalog, api, myOrders, lastSettings } from './api.js?v=202612102200';
+import { SEED } from './seed.js?v=202612102200';
+import { cartCount, singleQty, addSingle, takeOne } from './cart.js?v=202612102200';
+import { startI18n, lang } from './i18n.js?v=202612102200';
+import { track, rememberRef } from './visit.js?v=202612102200';
+import { startLurker } from './lurker.js?v=202612102200';
+import { LEVELS, LEVEL_NAME } from './pricing.js?v=202612102200';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -15,9 +15,17 @@ export const rp = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
 export const feeHtml = (level, fee) => fee ? `<span class="fee-tag"><span>Design</span>: <span>${esc(LEVEL_NAME[level] || level)}</span> +${rp(fee)}</span>` : '';
 // A small level picker for the cart and the bundle builder (the product page has the full cards, see LEVEL_INFO).
 // short = for narrow spots (bundle slots): "+2k" instead of "+Rp2.000"
-export const levelSelect = (attr, level, fees, short = false) => `<label class="lvl-pick"><span>How detailed?</span>
-  <select class="input" ${attr}><option value="" ${level ? '' : 'selected'} disabled>Pick one</option>${LEVELS.map(k => `
-    <option value="${k}" ${k === level ? 'selected' : ''}>${LEVEL_NAME[k]} +${short && fees[k] % 1000 === 0 ? fees[k] / 1000 + 'k' : rp(fees[k])}</option>`).join('')}</select></label>`;
+// Shown as a row of pills (radio buttons). attr goes on each one, so a change handler reads the picked value from e.target.
+let pickN = 0;
+const pills = (title, attr, opts, cur) => {
+  const name = 'pk' + (++pickN);
+  return `<div class="pk" role="radiogroup" aria-label="${title}"><span class="pk-h">${title}</span><div class="pk-row">${opts.map(([v, t]) => `
+    <label class="pk-o"><input type="radio" name="${name}" value="${v}" ${attr} ${v === cur ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></div>`;
+};
+export const levelSelect = (attr, level, fees, short = false) => pills('How detailed?', attr,
+  LEVELS.map(k => [k, `${LEVEL_NAME[k]} +${short && fees[k] % 1000 === 0 ? fees[k] / 1000 + 'k' : rp(fees[k])}`]), level || '');
+// Border for a magnetic bookmark we design (own files choose theirs in the placer).
+export const borderSelect = (attr, border) => pills('Border', attr, [['', 'No border'], ['thin', 'Thin line'], ['double', 'Double line']], border || '');
 // What each level means. One price covers both sides of a magnetic bookmark: the more detailed side decides.
 export const LEVEL_INFO = {
   simple: 'One object or just text, on a plain background.',
@@ -41,7 +49,7 @@ export const ideaArt = (label = 'your idea', big = false, category = '') =>
 // Magnetic: 12 cm is both sides together, so folded over the page it's 6 cm.
 // Clip-on: 12 cm tall; a custom one is cut around the customer's picture, so its width depends on the picture.
 export const sizeOf = d => d.category === 'mag' ? '12 × 3 cm open, 6 × 3 cm folded'
-  : d.is_custom ? '12 cm tall, width fits your picture' : '12 × 3 cm';
+  : d.is_custom ? 'Up to 12 × 5.5 cm, cut around your picture' : '12 × 3 cm';
 
 export const icon = {
   bag: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',

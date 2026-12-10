@@ -647,9 +647,29 @@ details.acc p { margin: 10px 0 0; color: var(--ink-soft); font-size: 15px; }
 .lvl .fee { margin-left: 4px; font-weight: 800; color: var(--rose-deep); white-space: nowrap; }
 .lvl-note { margin: 0 0 6px; }
 .lvl-note b { font-weight: 800; }
+.bd-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.bd { flex: 1 1 auto; position: relative; }
+.bd input { position: absolute; opacity: 0; pointer-events: none; }
+.bd span { display: block; text-align: center; padding: 9px 12px; border: 2px solid var(--ink); border-radius: 999px; font-weight: 700; font-size: 14px; cursor: pointer; background: #fff; }
+.bd input:checked + span { background: var(--rose-deep); border-color: var(--rose-deep); color: #fff; }
+.bd input:focus-visible + span { outline: 3px solid var(--rose-deep); outline-offset: 2px; }
 .fee-tag { display: inline-block; padding: 0 7px; border-radius: 999px; background: var(--cream); color: var(--ink); font-size: 12px; font-weight: 700; white-space: normal; }
-.lvl-pick { display: grid; gap: 4px; margin-top: 8px; font-size: 14px; font-weight: 700; }
-.lvl-pick select { min-height: 42px; padding: 8px 22px 8px 8px; font-size: 13px; font-weight: 600; text-overflow: ellipsis; }
+/* Custom bookmark options in the cart and bundle builder: a stitched patch in the bookmark's colour, with pill choices */
+.cpanel { position: relative; margin-top: 8px; padding: 12px; border: 2px solid var(--ink); border-radius: 14px; box-shadow: var(--shadow); background: var(--blush); }
+.cpanel::before { content: ""; position: absolute; inset: 5px; border: 1.5px dashed var(--stitch); border-radius: 10px; pointer-events: none; }
+.cpanel > * { position: relative; }
+.cpanel.cp-clip { background: var(--sage-soft); }
+.cpanel textarea { background: var(--white); }
+.pk { margin-top: 12px; }
+.pk-h { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 800; color: var(--rose-deep); }
+.cp-clip .pk-h, .cp-clip .file-add, .cp-clip .place-line .link { color: var(--sage-deep); }
+.pk-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.pk-o { position: relative; }
+.pk-o input { position: absolute; opacity: 0; pointer-events: none; }
+.pk-o span { display: inline-block; padding: 5px 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--white); font-size: 13px; font-weight: 700; cursor: pointer; }
+.pk-o input:checked + span { color: #fff; background: var(--rose-deep); box-shadow: 2px 2px 0 var(--ink); }
+.cp-clip .pk-o input:checked + span { background: var(--sage-deep); }
+.pk-o input:focus-visible + span { outline: 3px solid var(--rose-deep); outline-offset: 2px; }
 #file-box { margin: 14px 0 0; }
 .file-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 10px; border-radius: 999px; background: var(--sage-soft, #e6ecd9); border: 1.5px solid var(--line); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .file-chip button { border: 0; background: none; font: inherit; font-size: 16px; line-height: 1; cursor: pointer; color: var(--ink-soft); padding: 0 2px; }
@@ -784,7 +804,8 @@ details.acc p { margin: 10px 0 0; color: var(--ink-soft); font-size: 15px; }
 .bslot small { display: block; font-size: 12px; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .05em; }
 .bslot b { display: block; font-size: 14.5px; line-height: 1.2; }
 .bslot .note { margin-top: 6px; }
-.bslot-wrap { display: grid; gap: 6px; }
+.bslot-wrap { display: grid; gap: 6px; grid-row: span 2; grid-template-rows: subgrid; align-content: start; }   /* the cards side by side line up, so their option panels start level */
+.bslot-wrap > .bslot { align-self: stretch; }
 .bslot-wrap textarea { min-height: 60px; font-size: 16px; padding: 8px 10px; }   /* 16px: iPhones zoom in on smaller text boxes */
 .sticky-bar { position: sticky; bottom: 0; z-index: 30; background: rgba(251,246,239,.97); border-top: 2px solid var(--ink); padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); margin-top: 20px; }
 .sticky-bar .wrap { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
@@ -817,11 +838,18 @@ details.acc p { margin: 10px 0 0; color: var(--ink-soft); font-size: 15px; }
 .pl-stage canvas:active { cursor: grabbing; }
 .pl-stage canvas:focus-visible { outline: 3px solid var(--rose); outline-offset: 2px; }
 .pl-how { margin: 6px 0 0; text-align: center; }
+.pl-dim { margin: 8px 0 0; text-align: center; font-size: 14px; font-weight: 700; color: var(--ink); }
+.pl-small { margin: 4px 0 0; text-align: center; }
 .pl-tools { margin-top: 10px; }
 .pl-size { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 15px; }
 .pl-size input { flex: 1; accent-color: var(--rose-deep); height: 28px; }
 .pl-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .pl-btns .btn { flex: 1 1 auto; justify-content: center; gap: 6px; }
+.pl-border { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.pl-border[hidden], .pl-border-tip[hidden] { display: none; }
+.pl-border > span { flex-basis: 100%; font-weight: 700; font-size: 15px; }
+.pl-border .btn { flex: 1 1 auto; justify-content: center; }
+.pl-border-tip { margin: 6px 0 0; }
 .pl-warn { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #fbefd9; color: var(--warn); font-size: 14px; font-weight: 600; }
 .pl-note { margin: 14px 0 0; }
 .pl-note textarea { min-height: 64px; }

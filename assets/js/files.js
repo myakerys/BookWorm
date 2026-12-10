@@ -76,7 +76,8 @@ export function cartFiles(lines, title = id => id) {
 // What the order stores as the custom note when a file is attached.
 export const noteWithFile = (note, file) => {
   if (!file) return note || '';
-  const tag = file.prev ? '[Own design file, placed on the bookmark]' : '[Own design file]';
+  const b = file.place?.border;
+  const tag = file.prev ? `[Own design file, placed on the bookmark${b ? `, ${b.kind === 'double' ? 'double' : 'thin'} border ${b.colour}` : ''}]` : '[Own design file]';
   return note?.trim() ? `${tag} ${note.trim()}` : file.prev ? tag : '[Own design file attached]';
 };
 export const fileChip = f => `📎 ${f.name.length > 34 ? f.name.slice(0, 22) + '…' + f.name.slice(-9) : f.name}`;

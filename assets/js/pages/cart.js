@@ -1,10 +1,10 @@
-import { loadCatalog } from '../api.js?v=202612101920';
-import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, setLevel, pickedLines, setPicked } from '../cart.js?v=202612101920';
-import { priceCart, bundleRegular, indexCatalog, designFees } from '../pricing.js?v=202612101920';
-import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, IDEA_HEAD, paintCountdown, icon, feeHtml, levelSelect } from '../ui.js?v=202612101920';
-import { SEED } from '../seed.js?v=202612101920';
-import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612101920';
-import { placeStored, placeLine, UPLOAD_TIP } from '../placer.js?v=202612101920';
+import { loadCatalog } from '../api.js?v=202612102200';
+import { getCart, setQty, removeLine, removeSet, changeDesign, setNote, setFile, setLevel, setBorder, pickedLines, setPicked } from '../cart.js?v=202612102200';
+import { priceCart, bundleRegular, indexCatalog, designFees } from '../pricing.js?v=202612102200';
+import { $, esc, rp, renderChrome, fatal, thumbOf, stepperHtml, pickDesign, toast, WORM, IDEA_HEAD, paintCountdown, icon, feeHtml, levelSelect, borderSelect } from '../ui.js?v=202612102200';
+import { SEED } from '../seed.js?v=202612102200';
+import { putFile, checkDesignFile, cleanupFiles, cartFiles, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612102200';
+import { placeStored, placeLine, UPLOAD_TIP } from '../placer.js?v=202612102200';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -87,12 +87,13 @@ function singleRow(r) {
     <div>
       <h3>${esc(d.title)}</h3>
       <p class="sub">${esc(r.category.name)} · ${rp(r.unit)} each${r.fee ? '<br>' + feeHtml(r.level, r.fee) : ''}</p>
-      ${d.is_custom ? `
+      ${d.is_custom ? `<div class="cpanel cp-${esc(d.category)}">
         ${l.file ? `<div style="margin-top:8px"><span class="file-chip">${esc(fileChip(l.file))}<button type="button" data-unfile="${l.id}" aria-label="Remove design file">×</button></span>${placeLine(l.file, l.id)}</div>` : ''}
         <textarea class="input" data-note="${l.id}" maxlength="500" style="margin-top:8px;min-height:60px" placeholder="${l.file ? 'Anything we should know? (optional)' : 'Describe your custom design'}" aria-label="${l.file ? 'Anything we should know about your design' : 'Describe your custom design'}">${esc(l.note || '')}</textarea>
         <label class="file-add">${l.file ? 'Replace design file' : 'Or upload your own design'}<input type="file" class="sr" accept="${DESIGN_ACCEPT}" data-file="${l.id}"></label>
         ${l.file ? '' : levelSelect(`data-level="${l.id}"`, l.level, fees)}
-        ${l.file ? '' : `<p class="small muted up-tip">${UPLOAD_TIP}</p>`}` : ''}
+        ${l.file || d.category !== 'mag' ? '' : borderSelect(`data-border="${l.id}"`, l.border)}
+        ${l.file ? '' : `<p class="small muted up-tip">${UPLOAD_TIP}</p>`}</div>` : ''}
       ${r.problem ? `<p class="warn">${esc(r.problem)}</p>` : ''}
       <div class="row">
         <div data-line="${l.id}">${stepperHtml(r.qty, { min: 1, max: 200, sm: true })}</div>
@@ -165,6 +166,8 @@ page.addEventListener('change', e => {
   if (input) { setQty(input.closest('[data-line]').dataset.line, Math.max(1, Math.min(200, Math.round(+input.value) || 1))); draw(); }
   const lv = e.target.closest('[data-level]');
   if (lv) { setLevel(lv.dataset.level, lv.value); draw(); return; }
+  const bd = e.target.closest('[data-border]');
+  if (bd) { setBorder(bd.dataset.border, bd.value); return; }
   const note = e.target.closest('[data-note]');
   if (note) { setNote(note.dataset.note, note.value.trim()); draw(); }
   const fi = e.target.closest('[data-file]');

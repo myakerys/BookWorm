@@ -1,12 +1,12 @@
-import { loadCatalog, myOrders } from '../api.js?v=202612101920';
-import { lang } from '../i18n.js?v=202612101920';
-import { addSingle, singleQty } from '../cart.js?v=202612101920';
-import { indexCatalog, bundleRegular, designFees, LEVELS, LEVEL_NAME } from '../pricing.js?v=202612101920';
+import { loadCatalog, myOrders } from '../api.js?v=202612102200';
+import { lang } from '../i18n.js?v=202612102200';
+import { addSingle, singleQty } from '../cart.js?v=202612102200';
+import { indexCatalog, bundleRegular, designFees, LEVELS, LEVEL_NAME } from '../pricing.js?v=202612102200';
 import { $, $$, esc, rp, renderChrome, productCard, lightbox, toast, thumbOf, params, fatal, lines2br, numLabel,
-  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, sizeOf, rollNote, LEVEL_INFO } from '../ui.js?v=202612101920';
-import { SEED } from '../seed.js?v=202612101920';
-import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612101920';
-import { placeDesign, canPlace, withPlacement } from '../placer.js?v=202612101920';
+  stepperHtml, bindStepper, IDEA_HEAD, ideaArt, icon, sizeOf, rollNote, LEVEL_INFO } from '../ui.js?v=202612102200';
+import { SEED } from '../seed.js?v=202612102200';
+import { putFile, checkDesignFile, DESIGN_ACCEPT } from '../files.js?v=202612102200';
+import { placeDesign, canPlace, withPlacement } from '../placer.js?v=202612102200';
 
 renderChrome('shop', SEED.settings);
 const page = $('#page');
@@ -111,6 +111,13 @@ page.innerHTML = `
             ${d.category === 'mag' ? '<p class="small lvl-note"><b>One price covers both sides.</b> Pick the level of your most detailed side.</p>' : ''}
             <p class="small muted lvl-note">Not sure? Pick the closest one. If it’s a different level, we’ll message you on WhatsApp before we start.</p>
             <span class="err" id="lvl-err" hidden>Pick how detailed your design is.</span>
+            ${d.category === 'mag' ? `<div class="field-label">Border</div>
+            <div class="bd-row" role="radiogroup" aria-label="Border">
+              <label class="bd"><input type="radio" name="bd" value="" checked><span>No border</span></label>
+              <label class="bd"><input type="radio" name="bd" value="thin"><span>Thin line</span></label>
+              <label class="bd"><input type="radio" name="bd" value="double"><span>Double line</span></label>
+            </div>
+            <p class="small muted lvl-note">A line around the edge, like on our other bookmarks. We match its colour to your design.</p>` : ''}
           </div>
           <div id="file-box" class="field" hidden>
             <div class="upload">
@@ -276,9 +283,10 @@ $('#add').addEventListener('click', async () => {
   }
   const qty = step ? step.get() : 1;
   const lvl = d.is_custom && !file ? level() : '', fee = lvl ? fees[lvl] : 0;
-  addSingle(d.id, qty, note, file, lvl);
+  const bd = lvl && d.category === 'mag' ? document.querySelector('[name=bd]:checked')?.value || '' : '';
+  addSingle(d.id, qty, note, file, lvl, bd);
   if (d.is_custom) { $('#note').value = ''; picked = null; $('#dfile').value = ''; $('#dfile-name').textContent = 'PNG, JPG or PDF · max 15 MB'; setPlaced(null);
-    $$('[name=lvl]').forEach(r => { r.checked = false; }); showPrice(); }
+    $$('[name=lvl]').forEach(r => { r.checked = false; }); $$('[name=bd]').forEach(r => { r.checked = !r.value; }); showPrice(); }
   toast(`<b>${qty} × ${esc(d.title)}</b> added · ${rp((c.price + fee) * qty)}${rollNote(qty)}`, { img: thumbOf(d), action: { href: 'cart.html', label: 'View cart' } });
 });
 

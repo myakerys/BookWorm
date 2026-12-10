@@ -1,10 +1,10 @@
-import { loadCatalog } from '../api.js?v=202612101920';
-import { getCart, putBundle } from '../cart.js?v=202612101920';
-import { indexCatalog, bundleRegular, designFees, LEVELS } from '../pricing.js?v=202612101920';
-import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, catName, feeHtml, levelSelect } from '../ui.js?v=202612101920';
-import { SEED } from '../seed.js?v=202612101920';
-import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612101920';
-import { placeStored, placeLine, UPLOAD_TIP_SHORT } from '../placer.js?v=202612101920';
+import { loadCatalog } from '../api.js?v=202612102200';
+import { getCart, putBundle } from '../cart.js?v=202612102200';
+import { indexCatalog, bundleRegular, designFees, LEVELS } from '../pricing.js?v=202612102200';
+import { $, $$, esc, rp, renderChrome, params, fatal, pickDesign, thumbOf, stepperHtml, bindStepper, sheet, catName, feeHtml, levelSelect, borderSelect } from '../ui.js?v=202612102200';
+import { SEED } from '../seed.js?v=202612102200';
+import { putFile, checkDesignFile, fileChip, DESIGN_ACCEPT } from '../files.js?v=202612102200';
+import { placeStored, placeLine, UPLOAD_TIP_SHORT } from '../placer.js?v=202612102200';
 
 renderChrome('bundles', SEED.settings);
 const page = $('#page');
@@ -66,13 +66,14 @@ function slotHtml(si, k) {
       ${d ? `<img src="${esc(thumbOf(d))}" alt="">` : `<span class="ph tile cat-${esc(b.slots[k])}">+</span>`}
       <span><small>${esc(label)}</small><b>${d ? esc(d.title) : 'Choose design'}</b></span>
     </button>
-    ${d?.is_custom ? `
+    ${d?.is_custom ? `<div class="cpanel cp-${esc(b.slots[k])}">
       ${p.file ? `<span class="file-chip">${esc(fileChip(p.file))}<button type="button" data-unfile="${si}-${k}" aria-label="Remove design file">×</button></span>${placeLine(p.file, `${si}-${k}`)}` : ''}
       <textarea class="input" data-note="${si}-${k}" maxlength="500" placeholder="${p.file ? 'Anything we should know? (optional)' : 'Describe your custom design'}" aria-label="${p.file ? 'Anything we should know about your design' : 'Describe your custom design'}">${esc(p.note || '')}</textarea>
       <label class="file-add">${p.file ? 'Replace design file' : 'Or upload your own design'}<input type="file" class="sr" accept="${DESIGN_ACCEPT}" data-file="${si}-${k}"></label>
       ${p.file ? '' : levelSelect(`data-level="${si}-${k}"`, p.level, fees, true)}
+      ${p.file || b.slots[k] !== 'mag' ? '' : borderSelect(`data-border="${si}-${k}"`, p.border)}
       ${p.file ? '' : `<span class="small muted up-tip">${UPLOAD_TIP_SHORT}</span>`}
-      <span class="err" data-ferr="${si}-${k}" hidden></span>` : ''}
+      <span class="err" data-ferr="${si}-${k}" hidden></span></div>` : ''}
   </div>`;
 }
 
@@ -140,6 +141,8 @@ $('#builder').addEventListener('change', async e => {
     $(`#set-${si}`).classList.toggle('incomplete', !sets[si].every(filled));
     bar(); return;
   }
+  const bd = e.target.closest('[data-border]');
+  if (bd) { const [si, k] = bd.dataset.border.split('-').map(Number); if (bd.value) sets[si][k].border = bd.value; else delete sets[si][k].border; return; }
   const t = e.target.closest('[data-file]');
   if (!t?.files[0]) return;
   const [si, k] = t.dataset.file.split('-').map(Number);

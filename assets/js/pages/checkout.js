@@ -1,10 +1,10 @@
-import { loadCatalog, api, friendlyError, rememberOrder, MODE, dropCatalogCache } from '../api.js?v=202612101920';
-import { getCart, pickedLines, clearPicked } from '../cart.js?v=202612101920';
-import { priceCart } from '../pricing.js?v=202612101920';
-import { $, $$, esc, rp, renderChrome, fatal, sheet, lines2br, paintCountdown, feeHtml } from '../ui.js?v=202612101920';
-import { savedRef, forgetRef } from '../visit.js?v=202612101920';
-import { SEED } from '../seed.js?v=202612101920';
-import { cartFiles, getFile, deleteFile, noteWithFile, fileChip } from '../files.js?v=202612101920';
+import { loadCatalog, api, friendlyError, rememberOrder, MODE, dropCatalogCache } from '../api.js?v=202612102200';
+import { getCart, pickedLines, clearPicked } from '../cart.js?v=202612102200';
+import { priceCart } from '../pricing.js?v=202612102200';
+import { $, $$, esc, rp, renderChrome, fatal, sheet, lines2br, paintCountdown, feeHtml } from '../ui.js?v=202612102200';
+import { savedRef, forgetRef } from '../visit.js?v=202612102200';
+import { SEED } from '../seed.js?v=202612102200';
+import { cartFiles, getFile, deleteFile, noteWithFile, fileChip } from '../files.js?v=202612102200';
 
 renderChrome('cart', SEED.settings);
 const page = $('#page');
@@ -141,6 +141,8 @@ function validate() {
 
 // For a custom bookmark: they upload their own design (no design fee), or we design it at the level they picked.
 const designPick = p => p.file ? { own: true } : p.level ? { level: p.level } : {};
+// A magnetic one we design: the border they picked goes at the start of the note for the team.
+const noteOf = p => { const n = noteWithFile(p.note, p.file); return !p.file && ['thin', 'double'].includes(p.border) ? `[Border: ${p.border} line]${n ? ' ' + n : ''}` : n; };
 
 form.addEventListener('submit', e => {
   e.preventDefault();
@@ -150,8 +152,8 @@ form.addEventListener('submit', e => {
     fulfillment: radio('fulfillment'), address: radio('fulfillment') === 'delivery' ? campusSpot() : '',
     payment_method: 'transfer', notes: val('notes'),   // pre-orders are paid up front: no cash option
     lines: lines.map(l => l.kind === 'single'
-      ? { kind: 'single', design: l.design, qty: l.qty, note: noteWithFile(l.note, l.file), ...designPick(l) }
-      : { kind: 'bundle', bundle: l.bundle, sets: l.sets.map(set => set.map(p => ({ design: p.design, note: noteWithFile(p.note, p.file), ...designPick(p) }))) }),
+      ? { kind: 'single', design: l.design, qty: l.qty, note: noteOf(l), ...designPick(l) }
+      : { kind: 'bundle', bundle: l.bundle, sets: l.sets.map(set => set.map(p => ({ design: p.design, note: noteOf(p), ...designPick(p) }))) }),
   };
   sheet('Review your order', `
     <div class="mini-items">${$('.mini-items').innerHTML}</div>
