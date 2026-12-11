@@ -5,8 +5,8 @@
 // border: for a magnetic one we design, 'thin' | 'double' (none when missing). Own files choose theirs in the placer.
 // level: how detailed a custom design we make is ('simple' | 'medium' | 'detail'), which sets the design fee (pricing.js).
 // file = { id, name, type, size }: the customer's own design, kept in IndexedDB (see files.js).
-import { deleteFile } from './files.js?v=202612102200';
-import { track } from './visit.js?v=202612102200';
+import { deleteFile } from './files.js?v=202612110924';
+import { track } from './visit.js?v=202612110924';
 const KEY = 'bw_cart_v2';
 
 const uid = () => Math.random().toString(36).slice(2, 9);

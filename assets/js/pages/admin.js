@@ -1,9 +1,9 @@
 // Staff dashboard: orders, products, bundles & prices, settings, QR code.
-import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612102200';
-import { CONFIG } from '../config.js?v=202612102200';
-import { orderText, indexCatalog, bundleRegular, feeLabel, designFees, LEVELS, LEVEL_NAME } from '../pricing.js?v=202612102200';
-import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612102200';
-import { dontTrackThisBrowser } from '../visit.js?v=202612102200';
+import { api, MODE, loadCatalog, dropCatalogCache, friendlyError } from '../api.js?v=202612110924';
+import { CONFIG } from '../config.js?v=202612110924';
+import { orderText, indexCatalog, bundleRegular, feeLabel, designFees, LEVELS, LEVEL_NAME } from '../pricing.js?v=202612110924';
+import { $, $$, esc, rp, sheet, toast, waLink, thumbOf, icon, WORM, WORM_HEAD, IDEA_HEAD, lines2br } from '../ui.js?v=202612110924';
+import { dontTrackThisBrowser } from '../visit.js?v=202612110924';
 
 const app = $('#app');
 const STATUSES = ['pending', 'confirmed', 'processing', 'completed', 'cancelled'];
@@ -72,7 +72,7 @@ function shell() {
     ${MODE === 'preview' ? '<div class="demo-banner"><b>Preview mode</b>: you’re seeing orders placed in this browser only.</div>' : ''}
     <div class="wrap">
       <nav class="a-tabs" role="tablist">
-        ${[['orders', 'Orders'], ['pickup', 'Pick-up list'], ['rewards', 'Rewards'], ['stats', 'Stats'], ['visits', 'Visits'], ['products', 'Products'], ['bundles', 'Bundles & prices'], ['settings', 'Shop settings'], ['log', 'Team & changes'], ['qr', 'QR code']]
+        ${[['orders', 'Orders'], ['pay', 'Pay at stand'], ['pickup', 'Pick-up list'], ['rewards', 'Rewards'], ['stats', 'Stats'], ['visits', 'Visits'], ['products', 'Products'], ['bundles', 'Bundles & prices'], ['settings', 'Shop settings'], ['log', 'Team & changes'], ['qr', 'QR code']]
           .map(([id, n]) => `<button role="tab" type="button" data-tab="${id}" aria-selected="${tab === id}">${n}${id === 'orders' ? '<span class="dot" id="newdot" hidden></span>' : ''}</button>`).join('')}
       </nav>
       <div id="view"></div>
@@ -201,7 +201,7 @@ function paintAttention() {
 }
 
 function render() {
-  ({ orders: renderOrders, pickup: renderPickup, rewards: renderRewards, stats: renderStats, visits: renderVisits, products: renderProducts, bundles: renderBundles, settings: renderSettings, log: renderLog, qr: renderQR })[tab]();
+  ({ orders: renderOrders, pay: renderPay, pickup: renderPickup, rewards: renderRewards, stats: renderStats, visits: renderVisits, products: renderProducts, bundles: renderBundles, settings: renderSettings, log: renderLog, qr: renderQR })[tab]();
 }
 
 /* =================== REWARDS (Bookworm board prizes) =================== */
@@ -991,6 +991,25 @@ function renderSettings() {
     catch (err) { toast('Upload failed: ' + esc(friendlyError(err))); }
   });
   $('#qrisrm')?.addEventListener('click', async () => { try { await saveS({ qris_url: '' }); renderSettings(); } catch (err) { toast(esc(friendlyError(err))); } });
+}
+
+/* =================== PAY AT STAND (QRIS for buying on the spot) =================== */
+function renderPay() {
+  $('#view').innerHTML = `
+    <div class="pay-stand">
+      <button class="pay-qr" type="button" id="payfull" aria-label="Show the QR full screen">
+        <img src="assets/img/qris-stand.png" alt="QRIS payment code for BookWorm" width="1040" height="1040">
+      </button>
+      <p class="pay-name">QRIS · BookWorm, Mainan</p>
+      <p class="small muted">Let the buyer scan it with any app that has the QRIS logo. Before you hand over the bookmark, check that the payment came in and that the name says <b>BookWorm</b>.</p>
+      <button class="btn" type="button" id="payfull2">Full screen</button>
+    </div>`;
+  const full = () => {
+    if (document.fullscreenElement) return document.exitFullscreen();
+    const q = $('.pay-qr'); (q.requestFullscreen || q.webkitRequestFullscreen)?.call(q);
+  };
+  $('#payfull').addEventListener('click', full);
+  $('#payfull2').addEventListener('click', full);
 }
 
 /* =================== QR CODE =================== */

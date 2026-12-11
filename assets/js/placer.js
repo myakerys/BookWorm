@@ -2,8 +2,8 @@
 // moves it, resizes it and turns it, and can add a note ("leave out the text at the bottom").
 // Magnetic bookmarks have a front and a back: the back uses the same picture unless they choose another one.
 // We keep where they put it, plus a picture of the result, so the shop sees exactly what they meant.
-import { esc, sheet } from './ui.js?v=202612102200';
-import { putFile, getFile, checkDesignFile, DESIGN_ACCEPT } from './files.js?v=202612102200';
+import { esc, sheet } from './ui.js?v=202612110924';
+import { putFile, getFile, checkDesignFile, DESIGN_ACCEPT } from './files.js?v=202612110924';
 
 // Shapes in the proportions of the real bookmarks (the same as the product photos).
 // Magnetic: one side, with the cut-in corners. Clip-on: cut around the picture, so this is the most room it has.
